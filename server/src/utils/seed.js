@@ -364,9 +364,35 @@ function buildStarterVehicles(catMap) {
 let bootstrapPromise = null;
 
 export async function ensureBaseSetup({ forceSeedFleet = false } = {}) {
+  const shouldCheckFleet = Boolean(forceSeedFleet || env.seedOnEmpty);
+
+  // Fast single-round-trip index existence check on warm/cold starts when DB is already initialized
+  const [
+    adminExists,
+    settingsExists,
+    catExists,
+    vehicleExists,
+    serviceExists,
+  ] = await Promise.all([
+    AdminUser.exists({}),
+    SiteSettings.exists({ key: 'global' }),
+    shouldCheckFleet ? Category.exists({}) : true,
+    shouldCheckFleet ? Vehicle.exists({}) : true,
+    shouldCheckFleet ? Service.exists({}) : true,
+  ]);
+
+  if (
+    adminExists &&
+    settingsExists &&
+    catExists &&
+    vehicleExists &&
+    serviceExists
+  ) {
+    return;
+  }
+
   // 1. Ensure initial admin user exists
-  const adminCount = await AdminUser.countDocuments();
-  if (adminCount === 0) {
+  if (!adminExists) {
     if (env.isProduction) {
       const check = validateNewPassword(env.adminPassword, {
         email: env.adminEmail,
@@ -378,19 +404,22 @@ export async function ensureBaseSetup({ forceSeedFleet = false } = {}) {
       }
     }
     const passwordHash = await hashPassword(env.adminPassword);
-    await AdminUser.create({
-      email: env.adminEmail,
-      passwordHash,
-      name: env.adminName,
-      role: 'admin',
-      isActive: true,
-      tokenVersion: 0,
-    });
+    try {
+      await AdminUser.create({
+        email: env.adminEmail,
+        passwordHash,
+        name: env.adminName,
+        role: 'admin',
+        isActive: true,
+        tokenVersion: 0,
+      });
+    } catch (err) {
+      if (err?.code !== 11000) throw err;
+    }
   }
 
   // 2. Ensure singleton site settings exists (booking channels empty unless configured via env)
-  let settings = await SiteSettings.findOne({ key: 'global' });
-  if (!settings) {
+  if (!settingsExists) {
     const initialWhatsApp = isValidWhatsAppNumber(env.defaultWhatsappNumber)
       ? normalizeWhatsAppNumber(env.defaultWhatsappNumber)
       : '';
@@ -400,23 +429,23 @@ export async function ensureBaseSetup({ forceSeedFleet = false } = {}) {
     const initialWeChat = isValidWeChatId(env.defaultWeChatId)
       ? normalizeWeChatId(env.defaultWeChatId)
       : '';
-    settings = await SiteSettings.create({
-      key: 'global',
-      whatsappNumber: initialWhatsApp,
-      telegramHandle: initialTelegram,
-      wechatId: initialWeChat,
-    });
+    await SiteSettings.updateOne(
+      { key: 'global' },
+      {
+        $setOnInsert: {
+          key: 'global',
+          whatsappNumber: initialWhatsApp,
+          telegramHandle: initialTelegram,
+          wechatId: initialWeChat,
+        },
+      },
+      { upsert: true }
+    );
   }
 
   // 3. Seed starter Sri Lankan fleet/categories/services only if database is empty
-  if (forceSeedFleet || env.seedOnEmpty) {
-    const [catCount, vehicleCount, serviceCount] = await Promise.all([
-      Category.countDocuments(),
-      Vehicle.countDocuments(),
-      Service.countDocuments(),
-    ]);
-
-    if (catCount === 0 && vehicleCount === 0) {
+  if (shouldCheckFleet) {
+    if (!catExists && !vehicleExists) {
       const insertedCats = await Category.insertMany(STARTER_CATEGORIES);
       const catMap = Object.fromEntries(
         insertedCats.map((c) => [c.slug, c._id])
@@ -424,12 +453,10 @@ export async function ensureBaseSetup({ forceSeedFleet = false } = {}) {
       await Vehicle.insertMany(buildStarterVehicles(catMap));
     }
 
-    if (serviceCount === 0) {
+    if (!serviceExists) {
       await Service.insertMany(STARTER_SERVICES);
     }
   }
-
-  return settings;
 }
 
 /**

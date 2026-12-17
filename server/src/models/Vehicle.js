@@ -146,6 +146,7 @@ const vehicleSchema = new mongoose.Schema(
 
 vehicleSchema.index({ isPublished: 1, sortOrder: 1, createdAt: -1 });
 vehicleSchema.index({ isPublished: 1, isFeatured: 1, sortOrder: 1 });
+vehicleSchema.index({ isPublished: 1, categories: 1, sortOrder: 1 });
 vehicleSchema.index({ name: 'text', model: 'text', summary: 'text', description: 'text' });
 
 export const Vehicle =

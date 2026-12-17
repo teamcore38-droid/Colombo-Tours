@@ -8,7 +8,7 @@ import {
   LANGUAGE_STORAGE_KEY,
   LanguageProvider,
 } from '../context/LanguageContext';
-import { SiteProvider } from '../context/SiteContext';
+import { BOOTSTRAP_CACHE_KEY, SiteProvider } from '../context/SiteContext';
 import { ThemeProvider } from '../context/ThemeContext';
 import { HomePage } from '../pages/HomePage';
 import { VehicleDetailPage } from '../pages/VehicleDetailPage';
@@ -171,6 +171,7 @@ function renderStorefront(payload, { initialEntries = ['/'] } = {}) {
 
 beforeEach(() => {
   localStorage.clear();
+  delete window.__CT_BOOTSTRAP_PROMISE__;
   document.documentElement.classList.add('dark');
   document.documentElement.setAttribute('data-theme', 'dark');
   document.documentElement.lang = 'en';
@@ -703,5 +704,234 @@ describe('Colombo Tours Storefront UI', () => {
     );
     await screen.findByTestId('vehicle-detail-page');
     expect(document.body.textContent).not.toMatch(/staff admin|admin dashboard/i);
+  });
+
+  it('deduplicates initial /api/bootstrap requests, consumes early index.html preload, and renders cached fleet at 0ms', async () => {
+    const payload = createBootstrapPayload({ whatsappNumber: '94771234567' });
+    const fetchSpy = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      headers: new Headers({ 'content-type': 'application/json' }),
+      json: async () => payload,
+    });
+    vi.stubGlobal('fetch', fetchSpy);
+
+    const { unmount } = render(
+      <ThemeProvider>
+        <LanguageProvider>
+          <SiteProvider>
+            <MemoryRouter initialEntries={['/']}>
+              <Routes>
+                <Route path="/" element={<HomePage />} />
+              </Routes>
+            </MemoryRouter>
+          </SiteProvider>
+        </LanguageProvider>
+      </ThemeProvider>
+    );
+
+    await waitFor(() =>
+      expect(screen.getByTestId('fleet-grid')).toBeInTheDocument()
+    );
+    // HomePage + SiteProvider mount must fire exactly 1 /api/bootstrap request (never 2)
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+    expect(localStorage.getItem(BOOTSTRAP_CACHE_KEY)).toBeTruthy();
+    unmount();
+
+    // Returning visitor: fleet-grid renders synchronously on first frame before network resolves
+    let resolveRevalidate;
+    const delayedFetch = vi.fn(
+      () =>
+        new Promise((resolve) => {
+          resolveRevalidate = () =>
+            resolve({
+              ok: true,
+              status: 200,
+              headers: new Headers({ 'content-type': 'application/json' }),
+              json: async () => ({
+                ...payload,
+                settings: {
+                  ...payload.settings,
+                  heroHeadline: 'UPDATED LUXURY HEADLINE',
+                },
+              }),
+            });
+        })
+    );
+    vi.stubGlobal('fetch', delayedFetch);
+
+    const { unmount: unmountCached } = render(
+      <ThemeProvider>
+        <LanguageProvider>
+          <SiteProvider>
+            <MemoryRouter initialEntries={['/']}>
+              <Routes>
+                <Route path="/" element={<HomePage />} />
+              </Routes>
+            </MemoryRouter>
+          </SiteProvider>
+        </LanguageProvider>
+      </ThemeProvider>
+    );
+
+    // Immediately present synchronously without awaiting network!
+    expect(screen.getByTestId('fleet-grid')).toBeInTheDocument();
+    expect(
+      screen.getByTestId('vehicle-card-2024-mercedes-benz-s-class')
+    ).toBeInTheDocument();
+
+    await act(async () => {
+      resolveRevalidate();
+    });
+    await waitFor(() =>
+      expect(screen.getByText('UPDATED LUXURY HEADLINE')).toBeInTheDocument()
+    );
+    unmountCached();
+
+    // Early index.html preload promise is consumed with 0 extra fetch calls
+    localStorage.clear();
+    const afterPreloadFetch = vi.fn();
+    vi.stubGlobal('fetch', afterPreloadFetch);
+    window.__CT_BOOTSTRAP_PROMISE__ = Promise.resolve(payload);
+
+    render(
+      <ThemeProvider>
+        <LanguageProvider>
+          <SiteProvider>
+            <MemoryRouter initialEntries={['/']}>
+              <Routes>
+                <Route path="/" element={<HomePage />} />
+              </Routes>
+            </MemoryRouter>
+          </SiteProvider>
+        </LanguageProvider>
+      </ThemeProvider>
+    );
+
+    await waitFor(() =>
+      expect(screen.getByTestId('fleet-grid')).toBeInTheDocument()
+    );
+    expect(afterPreloadFetch).not.toHaveBeenCalled();
+  });
+
+  it('loads only the active Hero slide image initially, prefers wide -hero photos, and serves WebP BrandLogo with responsive Cloudinary srcset', async () => {
+    const payload = createBootstrapPayload({ whatsappNumber: '94771234567' });
+    const fourFeatured = [
+      {
+        ...payload.vehicles[0],
+        _id: 'f1',
+        slug: 'car-1',
+        name: 'BMW i7',
+        photos: [
+          { url: '/vehicles/bmw-i7-card.webp', alt: 'Card', isPrimary: true },
+          { url: '/vehicles/bmw-i7-hero.webp', alt: 'Hero Wide', isPrimary: false },
+        ],
+      },
+      {
+        ...payload.vehicles[0],
+        _id: 'f2',
+        slug: 'car-2',
+        name: 'Mercedes S-Class',
+        photos: [
+          {
+            url: 'https://res.cloudinary.com/demo/image/upload/v1/colombo-tours/s-class.webp',
+            alt: 'S-Class',
+            isPrimary: true,
+          },
+        ],
+      },
+      {
+        ...payload.vehicles[0],
+        _id: 'f3',
+        slug: 'car-3',
+        name: 'Range Rover',
+        photos: [
+          {
+            url: 'https://res.cloudinary.com/demo/image/upload/v1/colombo-tours/rr.webp',
+            alt: 'Range Rover',
+            isPrimary: true,
+          },
+        ],
+      },
+      {
+        ...payload.vehicles[0],
+        _id: 'f4',
+        slug: 'car-4',
+        name: 'Alphard',
+        photos: [
+          {
+            url: 'https://res.cloudinary.com/demo/image/upload/v1/colombo-tours/alphard.webp',
+            alt: 'Alphard',
+            isPrimary: true,
+          },
+        ],
+      },
+    ];
+
+    const { unmount } = render(
+      <HeroBanner
+        featuredVehicles={fourFeatured}
+        settings={payload.settings}
+        autoPlayMs={0}
+      />
+    );
+
+    const banner = screen.getByTestId('hero-banner');
+    const initialImgs = banner.querySelectorAll('img');
+    // Only Slide #1 image is mounted on initial open so hidden slides never compete for bandwidth
+    expect(initialImgs.length).toBe(1);
+    expect(initialImgs[0].getAttribute('src')).toBe('/vehicles/bmw-i7-hero.webp');
+    expect(initialImgs[0].getAttribute('fetchpriority')).toBe('high');
+    expect(initialImgs[0].getAttribute('loading')).toBe('eager');
+    unmount();
+
+    // Verify Cloudinary srcset on slide & WebP source in BrandLogo
+    localStorage.setItem(
+      BOOTSTRAP_CACHE_KEY,
+      JSON.stringify({
+        version: 1,
+        savedAt: Date.now(),
+        data: {
+          ...payload,
+          vehicles: [fourFeatured[1]],
+        },
+      })
+    );
+    const bgFetch = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      headers: new Headers({ 'content-type': 'application/json' }),
+      json: async () => ({ ...payload, vehicles: [fourFeatured[1]] }),
+    });
+    vi.stubGlobal('fetch', bgFetch);
+
+    render(
+      <ThemeProvider>
+        <LanguageProvider>
+          <SiteProvider>
+            <MemoryRouter initialEntries={['/']}>
+              <Routes>
+                <Route path="/" element={<HomePage />} />
+              </Routes>
+            </MemoryRouter>
+          </SiteProvider>
+        </LanguageProvider>
+      </ThemeProvider>
+    );
+
+    const cardImg = screen
+      .getByTestId('vehicle-card-car-2')
+      .querySelector('img');
+    expect(cardImg.getAttribute('srcset')).toContain('w_640');
+    expect(cardImg.getAttribute('srcset')).toContain('w_960');
+    expect(cardImg.getAttribute('srcset')).toContain('w_1280');
+
+    const webpSources = Array.from(
+      document.querySelectorAll('picture source[type="image/webp"]')
+    );
+    expect(webpSources.length).toBeGreaterThanOrEqual(2);
+    expect(webpSources[0].getAttribute('srcset')).toContain('.webp');
+
+    await waitFor(() => expect(bgFetch).toHaveBeenCalledTimes(1));
   });
 });

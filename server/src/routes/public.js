@@ -45,8 +45,8 @@ function escapeRegex(value) {
 }
 
 /**
- * Cache public read endpoints at Vercel's Edge PoP for 60s and serve stale for up to 10m
- * while revalidating in the background.
+ * Cache public read endpoints at Vercel's Edge PoP for 60s and serve stale instantly
+ * for up to 24h while revalidating in the background (eliminates serverless cold-start waits).
  * Only honor ?fresh=1 cache bypass when the request carries a valid staff admin JWT
  * so public callers or bots cannot bypass the Edge CDN and hammer MongoDB.
  */
@@ -56,11 +56,33 @@ function setPublicEdgeCache(req, res) {
     res.set('CDN-Cache-Control', 'no-store');
     return;
   }
-  res.set('Cache-Control', 'public, max-age=0, must-revalidate');
+  res.set('Cache-Control', 'public, max-age=15, stale-while-revalidate=60');
   res.set(
     'CDN-Cache-Control',
-    'public, s-maxage=60, stale-while-revalidate=600'
+    'public, s-maxage=60, stale-while-revalidate=86400'
   );
+}
+
+function attachVehicleCategories(vehicles, categories) {
+  const catMap = new Map(
+    categories.map((cat) => [
+      String(cat._id),
+      {
+        _id: cat._id,
+        name: cat.name,
+        slug: cat.slug,
+        sortOrder: cat.sortOrder,
+        isActive: cat.isActive,
+      },
+    ])
+  );
+
+  return vehicles.map((vehicle) => ({
+    ...vehicle,
+    categories: (vehicle.categories || [])
+      .map((catId) => catMap.get(String(catId?._id || catId)))
+      .filter(Boolean),
+  }));
 }
 
 export function serializeSettings(doc) {
@@ -136,25 +158,32 @@ export function serializeSettings(doc) {
 
 /**
  * Single fast bootstrap endpoint to avoid client request waterfalls on mobile networks.
+ * Joins vehicle categories in memory from the parallel Category query to avoid an extra DB round-trip.
  */
 router.get('/bootstrap', async (req, res, next) => {
   try {
-    const [settingsDoc, categories, services, vehicles] = await Promise.all([
-      SiteSettings.findOne({ key: 'global' }).lean(),
-      Category.find({ isActive: true })
-        .sort({ sortOrder: 1, name: 1 })
-        .limit(MAX_PUBLIC_CATEGORIES)
-        .lean(),
-      Service.find({ isActive: true })
-        .sort({ sortOrder: 1, name: 1 })
-        .limit(MAX_PUBLIC_SERVICES)
-        .lean(),
-      Vehicle.find({ isPublished: true })
-        .populate('categories', 'name slug sortOrder isActive')
-        .sort({ sortOrder: 1, createdAt: -1 })
-        .limit(MAX_PUBLIC_VEHICLES)
-        .lean(),
-    ]);
+    const [settingsDoc, allCategories, services, rawVehicles] =
+      await Promise.all([
+        SiteSettings.findOne({ key: 'global' }).select('-__v').lean(),
+        Category.find()
+          .select('-__v')
+          .sort({ sortOrder: 1, name: 1 })
+          .limit(MAX_PUBLIC_CATEGORIES)
+          .lean(),
+        Service.find({ isActive: true })
+          .select('-__v')
+          .sort({ sortOrder: 1, name: 1 })
+          .limit(MAX_PUBLIC_SERVICES)
+          .lean(),
+        Vehicle.find({ isPublished: true })
+          .select('-__v')
+          .sort({ sortOrder: 1, createdAt: -1 })
+          .limit(MAX_PUBLIC_VEHICLES)
+          .lean(),
+      ]);
+
+    const categories = allCategories.filter((c) => c.isActive !== false);
+    const vehicles = attachVehicleCategories(rawVehicles, allCategories);
 
     setPublicEdgeCache(req, res);
     return res.json({

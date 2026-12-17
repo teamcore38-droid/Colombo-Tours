@@ -109,20 +109,12 @@ function uploadBufferToCloudinary(buffer, cleanName) {
             quality: 'auto:good',
           },
         ],
-        // Pre-build the card (960px) and hero (1280px) responsive variants asynchronously at upload time
+        // Pre-build mobile (640px), card (960px), and hero/detail (1280px) variants using
+        // the exact transformation strings requested by optimizeCloudinaryDeliveryUrl / srcSet
         eager: [
-          {
-            width: 960,
-            crop: 'limit',
-            quality: 'auto:good',
-            fetch_format: 'auto',
-          },
-          {
-            width: 1280,
-            crop: 'limit',
-            quality: 'auto:good',
-            fetch_format: 'auto',
-          },
+          { raw_transformation: 'f_auto,q_auto:good,w_640,c_limit' },
+          { raw_transformation: 'f_auto,q_auto:good,w_960,c_limit' },
+          { raw_transformation: 'f_auto,q_auto:good,w_1280,c_limit' },
         ],
         eager_async: true,
       },

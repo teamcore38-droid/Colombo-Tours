@@ -21,6 +21,19 @@ function isRetryableError(err) {
   return err.status === 502 || err.status === 503 || err.status === 504;
 }
 
+export function shouldIncludeCredentials(path, method = 'GET') {
+  const upperMethod = String(method || 'GET').toUpperCase();
+  if (upperMethod !== 'GET' && upperMethod !== 'HEAD') return true;
+  const cleanPath = String(path || '');
+  if (cleanPath.includes('/api/admin') || cleanPath.includes('/api/auth')) {
+    return true;
+  }
+  if (cleanPath.includes('fresh=1')) {
+    return true;
+  }
+  return false;
+}
+
 export async function apiFetch(path, options = {}) {
   const {
     body,
@@ -71,8 +84,11 @@ export async function apiFetch(path, options = {}) {
     }
 
     try {
+      const defaultCredentials = shouldIncludeCredentials(path, rest.method)
+        ? 'include'
+        : 'omit';
       const response = await fetch(url, {
-        credentials: 'include',
+        credentials: defaultCredentials,
         headers: {
           ...(isFormData ? {} : { 'Content-Type': 'application/json' }),
           ...headers,

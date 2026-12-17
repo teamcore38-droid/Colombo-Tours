@@ -1,3 +1,7 @@
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { MongoMemoryServer } from 'mongodb-memory-server';
 import mongoose from 'mongoose';
 import request from 'supertest';
@@ -5,9 +9,14 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../src/app.js';
 import { connectDB, disconnectDB } from '../src/config/db.js';
 import { validateCriticalEnv } from '../src/config/env.js';
+import { AdminUser } from '../src/models/AdminUser.js';
 import { Media } from '../src/models/Media.js';
 import { resetAdminPassword } from '../src/utils/resetAdminPasswordCli.js';
 import { ensureBaseSetup } from '../src/utils/seed.js';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const repoRoot = path.resolve(__dirname, '../..');
 
 // Minimal valid 1x1 PNG binary (passes magic-byte inspection)
 const VALID_PNG_BUFFER = Buffer.from(
@@ -62,7 +71,10 @@ describe('Colombo Tours API', () => {
     const res = await request(app).get('/api/bootstrap');
     expect(res.status).toBe(200);
     expect(res.headers['cdn-cache-control']).toContain('s-maxage=60');
-    expect(res.headers['cdn-cache-control']).toContain('stale-while-revalidate');
+    expect(res.headers['cdn-cache-control']).toContain(
+      'stale-while-revalidate=86400'
+    );
+    expect(res.headers['cache-control']).toContain('max-age=15');
     expect(res.body.settings.whatsappConfigured).toBe(false);
     expect(res.body.settings.whatsappNumber).toBe('');
     expect(res.body.settings.telegramConfigured).toBe(false);
@@ -949,5 +961,44 @@ describe('Colombo Tours API', () => {
       password: cliResetPass,
     });
     expect(afterCliLogin.status).toBe(200);
+  });
+
+  it('uses fast single-wave index checks on ensureBaseSetup and keeps client/index.html inline script hash synced with vercel.json CSP', async () => {
+    const countSpy = vi.spyOn(AdminUser, 'countDocuments');
+    try {
+      await ensureBaseSetup();
+      // Already-initialized DB skips collection scans (countDocuments) completely
+      expect(countSpy).not.toHaveBeenCalled();
+    } finally {
+      countSpy.mockRestore();
+    }
+
+    // Verify client/index.html inline script SHA-256 matches vercel.json /admin CSP headers
+    const indexHtml = fs.readFileSync(
+      path.join(repoRoot, 'client/index.html'),
+      'utf8'
+    );
+    const vercelJson = JSON.parse(
+      fs.readFileSync(path.join(repoRoot, 'vercel.json'), 'utf8')
+    );
+
+    const scriptMatch = indexHtml.match(/<script>([\s\S]*?)<\/script>/);
+    expect(scriptMatch).toBeTruthy();
+    const expectedHash = `sha256-${crypto
+      .createHash('sha256')
+      .update(scriptMatch[1], 'utf8')
+      .digest('base64')}`;
+
+    const adminHeaderBlocks = (vercelJson.headers || []).filter((h) =>
+      String(h.source || '').startsWith('/admin')
+    );
+    expect(adminHeaderBlocks.length).toBeGreaterThanOrEqual(2);
+    for (const block of adminHeaderBlocks) {
+      const csp = (block.headers || []).find(
+        (item) => item.key === 'Content-Security-Policy'
+      );
+      expect(csp).toBeTruthy();
+      expect(csp.value).toContain(`'${expectedHash}'`);
+    }
   });
 });

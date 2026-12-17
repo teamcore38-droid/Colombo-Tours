@@ -99,10 +99,12 @@ export function createApp({ skipDbMiddleware = false } = {}) {
 
   // Ensure MongoDB connection & base setup before hitting database routes
   if (!skipDbMiddleware) {
-    app.use('/api', async (_req, _res, next) => {
+    app.use('/api', async (req, _res, next) => {
       try {
         await connectDB();
-        await ensureBootstrapped();
+        if (!req.path.startsWith('/media/')) {
+          await ensureBootstrapped();
+        }
         return next();
       } catch (error) {
         return next(error);

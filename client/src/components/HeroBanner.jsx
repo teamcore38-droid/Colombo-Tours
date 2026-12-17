@@ -27,6 +27,7 @@ export function HeroBanner({
   const inRouter = useInRouterContext();
   const [activeIndex, setActiveIndex] = useState(0);
   const [paused, setPaused] = useState(false);
+  const [unlockedAdjacent, setUnlockedAdjacent] = useState(false);
   const touchStartX = useRef(null);
 
   const slideCount = featuredVehicles.length;
@@ -43,13 +44,24 @@ export function HeroBanner({
 
   const handlePrev = useCallback(() => {
     if (slideCount <= 1) return;
+    setUnlockedAdjacent(true);
     setActiveIndex((prev) => (prev - 1 + slideCount) % slideCount);
   }, [slideCount]);
 
   const handleNext = useCallback(() => {
     if (slideCount <= 1) return;
+    setUnlockedAdjacent(true);
     setActiveIndex((prev) => (prev + 1) % slideCount);
   }, [slideCount]);
+
+  // Give the primary LCP hero image 100% network priority first, then pre-warm adjacent carousel slides
+  useEffect(() => {
+    if (unlockedAdjacent || slideCount <= 1) return undefined;
+    const idleTimer = window.setTimeout(() => {
+      setUnlockedAdjacent(true);
+    }, 1200);
+    return () => window.clearTimeout(idleTimer);
+  }, [unlockedAdjacent, slideCount]);
 
   // Smooth auto-carousel across featured vehicles (respects hover/focus/reduced motion)
   useEffect(() => {
@@ -134,7 +146,14 @@ export function HeroBanner({
               {slideCount > 0 ? (
                 featuredVehicles.map((vehicle, idx) => {
                   const isActive = idx === safeIndex;
-                  const photo = pickHeroPhoto(vehicle, false);
+                  const isNext =
+                    slideCount > 1 && idx === (safeIndex + 1) % slideCount;
+                  const isPrev =
+                    slideCount > 2 &&
+                    idx === (safeIndex - 1 + slideCount) % slideCount;
+                  const shouldLoadSlide =
+                    isActive || (unlockedAdjacent && (isNext || isPrev));
+                  const photo = pickHeroPhoto(vehicle, true);
                   return (
                     <div
                       key={vehicle._id || vehicle.slug || idx}
@@ -145,14 +164,24 @@ export function HeroBanner({
                           : 'opacity-0 z-0 pointer-events-none'
                       }`}
                     >
-                      <VehiclePhoto
-                        src={photo?.url}
-                        alt={photo?.alt || vehicle.name}
-                        eager={idx === 0}
-                        priority={idx === 0}
-                        deliveryWidth={1280}
-                        className="h-full w-full object-cover object-center"
-                      />
+                      {shouldLoadSlide ? (
+                        <VehiclePhoto
+                          src={photo?.url}
+                          alt={photo?.alt || vehicle.name}
+                          eager={idx === 0 && isActive}
+                          priority={idx === 0 && isActive}
+                          deliveryWidth={1280}
+                          sizes="(max-width: 1023px) 95vw, 50vw"
+                          width={1280}
+                          height={720}
+                          onLoad={
+                            idx === 0
+                              ? () => setUnlockedAdjacent(true)
+                              : undefined
+                          }
+                          className="h-full w-full object-cover object-center"
+                        />
+                      ) : null}
                     </div>
                   );
                 })
@@ -303,7 +332,10 @@ export function HeroBanner({
                   role="tab"
                   aria-selected={idx === safeIndex}
                   aria-label={`Show ${v.name}`}
-                  onClick={() => setActiveIndex(idx)}
+                  onClick={() => {
+                    setUnlockedAdjacent(true);
+                    setActiveIndex(idx);
+                  }}
                   className={`h-2 rounded-full transition-all cursor-pointer ${
                     idx === safeIndex
                       ? 'w-5 bg-[#E1C06F]'

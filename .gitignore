@@ -22,3 +22,7 @@ npm-debug.log*
 Thumbs.db
 coverage/
 .vercel/
+
+# Local raw source assets (not for Git or Vercel deployment)
+COLOMBO TOURS VEHICLES FOR RENT.pdf
+Colombo-Tours-Studio-WebP/

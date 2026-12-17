@@ -149,3 +149,34 @@ export function optimizeCloudinaryDeliveryUrl(url, width = 960) {
   const safeWidth = Math.max(320, Math.min(1600, Number(width) || 960));
   return `${url.slice(0, idx + marker.length)}f_auto,q_auto:good,w_${safeWidth},c_limit/${afterMarker}`;
 }
+
+const DEFAULT_RESPONSIVE_WIDTHS = [640, 960, 1280];
+
+/**
+ * Builds a responsive `srcset` for raw Cloudinary image URLs matching the server's
+ * pre-generated `eager` breakpoints (640w mobile, 960w card/tablet, 1280w hero/detail).
+ * Returns an empty string for static local paths, MongoDB media URLs, or pre-transformed URLs.
+ */
+export function buildCloudinarySrcSet(
+  url,
+  widths = DEFAULT_RESPONSIVE_WIDTHS
+) {
+  if (typeof url !== 'string' || !url.includes('res.cloudinary.com/')) {
+    return '';
+  }
+  const marker = '/image/upload/';
+  const idx = url.indexOf(marker);
+  if (idx === -1) return '';
+
+  const afterMarker = url.slice(idx + marker.length);
+  if (/^(f_|q_|w_|c_|t_)/.test(afterMarker)) {
+    return '';
+  }
+
+  return widths
+    .map((w) => {
+      const safeW = Math.max(320, Math.min(1600, Number(w) || 960));
+      return `${optimizeCloudinaryDeliveryUrl(url, safeW)} ${safeW}w`;
+    })
+    .join(', ');
+}

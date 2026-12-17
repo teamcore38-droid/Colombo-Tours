@@ -15,10 +15,18 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
+      id="ct-fonts"
       href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
       rel="stylesheet"
+      media="print"
     />
-    <script>(function(){try{var s=localStorage.getItem('colombo-tours-theme'),t=s==='light'?'light':'dark',r=document.documentElement;r.classList.toggle('dark',t==='dark');r.setAttribute('data-theme',t);var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute('content',t==='dark'?'#0A0A0D':'#F7F5F0');}catch(e){document.documentElement.classList.add('dark');}})();</script>
+    <noscript>
+      <link
+        href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+        rel="stylesheet"
+      />
+    </noscript>
+    <script>(function(){var f=document.getElementById('ct-fonts');if(f){if(f.sheet)f.media='all';else f.addEventListener('load',function(){f.media='all';});}try{var s=localStorage.getItem('colombo-tours-theme'),t=s==='light'?'light':'dark',r=document.documentElement;r.classList.toggle('dark',t==='dark');r.setAttribute('data-theme',t);var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute('content',t==='dark'?'#0A0A0D':'#F6F3EC');var p=location.pathname||'';if(!p.startsWith('/admin')&&!(Number(localStorage.getItem('colombo-tours-fresh-until')||0)>Date.now())&&window.fetch){window.__CT_BOOTSTRAP_PROMISE__=fetch('/api/bootstrap',{credentials:'omit'}).then(function(res){return res.ok?res.json():null;}).catch(function(){return null;});}}catch(e){document.documentElement.classList.add('dark');}})();</script>
   </head>
   <body>
     <div id="root"></div>

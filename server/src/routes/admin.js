@@ -206,23 +206,40 @@ function sanitizeHighlights(raw) {
 // --- Single-request fast Admin Dashboard bootstrap ---
 router.get('/bootstrap', async (req, res, next) => {
   try {
-    const [vehicles, categories, services, settingsDoc] = await Promise.all([
-      Vehicle.find()
-        .populate('categories', 'name slug sortOrder isActive')
-        .sort({ sortOrder: 1, createdAt: -1 })
-        .lean(),
-      Category.find().sort({ sortOrder: 1, name: 1 }).lean(),
-      Service.find().sort({ sortOrder: 1, name: 1 }).lean(),
-      SiteSettings.findOne({ key: 'global' }).lean(),
+    const [rawVehicles, categories, services, settingsDoc] = await Promise.all([
+      Vehicle.find().select('-__v').sort({ sortOrder: 1, createdAt: -1 }).lean(),
+      Category.find().select('-__v').sort({ sortOrder: 1, name: 1 }).lean(),
+      Service.find().select('-__v').sort({ sortOrder: 1, name: 1 }).lean(),
+      SiteSettings.findOne({ key: 'global' }).select('-__v').lean(),
     ]);
 
+    const catMap = new Map(
+      categories.map((cat) => [
+        String(cat._id),
+        {
+          _id: cat._id,
+          name: cat.name,
+          slug: cat.slug,
+          sortOrder: cat.sortOrder,
+          isActive: cat.isActive,
+        },
+      ])
+    );
+
     const countMap = new Map();
-    for (const vehicle of vehicles) {
-      for (const cat of vehicle.categories || []) {
-        const key = String(cat?._id || cat);
+    const vehicles = rawVehicles.map((vehicle) => {
+      const populatedCats = (vehicle.categories || [])
+        .map((catId) => catMap.get(String(catId?._id || catId)))
+        .filter(Boolean);
+      for (const cat of populatedCats) {
+        const key = String(cat._id);
         countMap.set(key, (countMap.get(key) || 0) + 1);
       }
-    }
+      return {
+        ...vehicle,
+        categories: populatedCats,
+      };
+    });
 
     const enrichedCategories = categories.map((cat) => ({
       ...cat,

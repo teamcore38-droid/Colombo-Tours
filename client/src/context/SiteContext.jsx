@@ -42,6 +42,12 @@ const DEFAULT_SETTINGS = {
 const SiteContext = createContext(null);
 
 const FRESH_UNTIL_KEY = 'colombo-tours-fresh-until';
+export const BOOTSTRAP_CACHE_KEY = 'colombo-tours-bootstrap-cache-v1';
+const BOOTSTRAP_CACHE_MAX_AGE_MS = 24 * 60 * 60 * 1000; // 24h stale-while-revalidate window
+const BOOTSTRAP_CACHE_MAX_CHARS = 240_000;
+const HAS_CUSTOM_API_BASE = Boolean(
+  (import.meta.env.VITE_API_BASE_URL || '').trim()
+);
 
 function hasRecentAdminEdit() {
   try {
@@ -57,16 +63,94 @@ function isOnAdminPathname() {
   return Boolean(window.location?.pathname?.startsWith('/admin'));
 }
 
+function readCachedBootstrap() {
+  if (typeof window === 'undefined' || isOnAdminPathname() || hasRecentAdminEdit()) {
+    return null;
+  }
+  try {
+    const raw = window.localStorage.getItem(BOOTSTRAP_CACHE_KEY);
+    if (!raw || raw.length > BOOTSTRAP_CACHE_MAX_CHARS) return null;
+    const parsed = JSON.parse(raw);
+    if (
+      !parsed ||
+      parsed.version !== 1 ||
+      typeof parsed.savedAt !== 'number' ||
+      Date.now() - parsed.savedAt > BOOTSTRAP_CACHE_MAX_AGE_MS ||
+      !parsed.data ||
+      typeof parsed.data !== 'object' ||
+      !Array.isArray(parsed.data.vehicles)
+    ) {
+      return null;
+    }
+    return {
+      settings: parsed.data.settings || DEFAULT_SETTINGS,
+      categories: Array.isArray(parsed.data.categories)
+        ? parsed.data.categories
+        : [],
+      services: Array.isArray(parsed.data.services) ? parsed.data.services : [],
+      vehicles: parsed.data.vehicles,
+    };
+  } catch {
+    return null;
+  }
+}
+
+function writeCachedBootstrap(data) {
+  if (typeof window === 'undefined' || !data) return;
+  try {
+    const serialized = JSON.stringify({
+      version: 1,
+      savedAt: Date.now(),
+      data: {
+        settings: data.settings || DEFAULT_SETTINGS,
+        categories: Array.isArray(data.categories) ? data.categories : [],
+        services: Array.isArray(data.services) ? data.services : [],
+        vehicles: Array.isArray(data.vehicles) ? data.vehicles : [],
+      },
+    });
+    if (serialized.length <= BOOTSTRAP_CACHE_MAX_CHARS) {
+      window.localStorage.setItem(BOOTSTRAP_CACHE_KEY, serialized);
+    }
+  } catch {
+    // Ignore storage quota or private-mode restrictions
+  }
+}
+
+function clearCachedBootstrap() {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.removeItem(BOOTSTRAP_CACHE_KEY);
+  } catch {
+    // Ignore storage access errors
+  }
+}
+
+function consumePreloadedBootstrapPromise() {
+  if (typeof window === 'undefined' || HAS_CUSTOM_API_BASE) return null;
+  const pending = window.__CT_BOOTSTRAP_PROMISE__;
+  if (!pending) return null;
+  delete window.__CT_BOOTSTRAP_PROMISE__;
+  return pending;
+}
+
 export function SiteProvider({ children }) {
-  const [settings, setSettings] = useState(DEFAULT_SETTINGS);
-  const [categories, setCategories] = useState([]);
-  const [services, setServices] = useState([]);
-  const [vehicles, setVehicles] = useState([]);
-  const [loading, setLoading] = useState(() => !isOnAdminPathname());
+  const [initialCache] = useState(readCachedBootstrap);
+  const [settings, setSettings] = useState(
+    () => initialCache?.settings || DEFAULT_SETTINGS
+  );
+  const [categories, setCategories] = useState(
+    () => initialCache?.categories || []
+  );
+  const [services, setServices] = useState(() => initialCache?.services || []);
+  const [vehicles, setVehicles] = useState(() => initialCache?.vehicles || []);
+  const [loading, setLoading] = useState(
+    () => !isOnAdminPathname() && !initialCache
+  );
   const [error, setError] = useState('');
   const [wechatEnquiry, setWechatEnquiry] = useState(null);
   const loadedRef = useRef(false);
-  const inflightRef = useRef(false);
+  const hasHydratedCacheRef = useRef(Boolean(initialCache));
+  const inflightPromiseRef = useRef(null);
 
   const openWeChatEnquiry = useCallback((payload) => {
     setWechatEnquiry(payload || null);
@@ -77,42 +161,85 @@ export function SiteProvider({ children }) {
   }, []);
 
   const refreshSiteData = useCallback(async ({ silent = false, fresh = false } = {}) => {
-    inflightRef.current = true;
+    const shouldBypassEdgeCache = fresh || hasRecentAdminEdit();
+
+    // Deduplicate concurrent non-fresh bootstrap requests (e.g. HomePage + SiteProvider mount)
+    if (!shouldBypassEdgeCache && inflightPromiseRef.current) {
+      return inflightPromiseRef.current;
+    }
+
     if (!silent) setLoading(true);
     setError('');
-    try {
-      const shouldBypassEdgeCache = fresh || hasRecentAdminEdit();
-      let freshQuery = 'fresh=1';
-      if (shouldBypassEdgeCache) {
-        try {
-          const ver = window.localStorage.getItem('colombo-tours-data-version');
-          if (ver && /^\d+$/.test(ver)) {
-            freshQuery = `fresh=1&v=${ver}`;
+
+    const requestPromise = (async () => {
+      try {
+        let freshQuery = 'fresh=1';
+        if (shouldBypassEdgeCache) {
+          try {
+            const ver = window.localStorage.getItem('colombo-tours-data-version');
+            if (ver && /^\d+$/.test(ver)) {
+              freshQuery = `fresh=1&v=${ver}`;
+            }
+          } catch {
+            // ignore
           }
-        } catch {
-          // ignore
         }
+        const endpoint = shouldBypassEdgeCache
+          ? `/api/bootstrap?${freshQuery}`
+          : '/api/bootstrap';
+
+        let data = null;
+        if (!shouldBypassEdgeCache) {
+          const preloaded = consumePreloadedBootstrapPromise();
+          if (preloaded) {
+            data = await preloaded;
+          }
+        }
+        if (!data) {
+          data = await apiFetch(endpoint, { retries: 1 });
+        }
+
+        const nextSettings = data.settings || DEFAULT_SETTINGS;
+        const nextCategories = Array.isArray(data.categories)
+          ? data.categories
+          : [];
+        const nextServices = Array.isArray(data.services) ? data.services : [];
+        const nextVehicles = Array.isArray(data.vehicles) ? data.vehicles : [];
+
+        setSettings(nextSettings);
+        setCategories(nextCategories);
+        setServices(nextServices);
+        setVehicles(nextVehicles);
+        writeCachedBootstrap({
+          settings: nextSettings,
+          categories: nextCategories,
+          services: nextServices,
+          vehicles: nextVehicles,
+        });
+        hasHydratedCacheRef.current = true;
+        loadedRef.current = true;
+        return data;
+      } catch (err) {
+        // Keep cached fleet visible without an intrusive error banner if background silent revalidation fails
+        if (!silent || !hasHydratedCacheRef.current) {
+          setError(err.message || 'Unable to load fleet details right now.');
+        }
+        return null;
+      } finally {
+        if (inflightPromiseRef.current === requestPromise) {
+          inflightPromiseRef.current = null;
+        }
+        if (!silent) setLoading(false);
       }
-      const endpoint = shouldBypassEdgeCache
-        ? `/api/bootstrap?${freshQuery}`
-        : '/api/bootstrap';
-      const data = await apiFetch(endpoint, { retries: 1 });
-      setSettings(data.settings || DEFAULT_SETTINGS);
-      setCategories(Array.isArray(data.categories) ? data.categories : []);
-      setServices(Array.isArray(data.services) ? data.services : []);
-      setVehicles(Array.isArray(data.vehicles) ? data.vehicles : []);
-      loadedRef.current = true;
-    } catch (err) {
-      setError(err.message || 'Unable to load fleet details right now.');
-    } finally {
-      inflightRef.current = false;
-      if (!silent) setLoading(false);
-    }
+    })();
+
+    inflightPromiseRef.current = requestPromise;
+    return requestPromise;
   }, []);
 
   const ensureSiteDataLoaded = useCallback(() => {
-    if (loadedRef.current || inflightRef.current) return;
-    refreshSiteData();
+    if (loadedRef.current || inflightPromiseRef.current) return;
+    refreshSiteData({ silent: hasHydratedCacheRef.current });
   }, [refreshSiteData]);
 
   useEffect(() => {
@@ -120,8 +247,8 @@ export function SiteProvider({ children }) {
       setLoading(false);
       return;
     }
-    refreshSiteData();
-  }, [refreshSiteData]);
+    ensureSiteDataLoaded();
+  }, [ensureSiteDataLoaded]);
 
   // Keep open tabs synchronized if admin updates WhatsApp number or fleet in another tab
   useEffect(() => {
@@ -139,6 +266,7 @@ export function SiteProvider({ children }) {
 
   const notifyDataUpdated = useCallback(() => {
     const now = Date.now();
+    clearCachedBootstrap();
     try {
       window.localStorage.setItem('colombo-tours-data-version', String(now));
       window.localStorage.setItem(FRESH_UNTIL_KEY, String(now + 70_000));

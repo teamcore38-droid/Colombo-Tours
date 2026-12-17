@@ -37,7 +37,7 @@ function resolveRequestOrigin(req) {
     .trim();
 
   if (!rawHost || !SAFE_HOST_REGEX.test(rawHost)) {
-    return 'https://colombo-tours.vercel.app';
+    return 'https://www.colombotours.lk';
   }
 
   const isLocal =

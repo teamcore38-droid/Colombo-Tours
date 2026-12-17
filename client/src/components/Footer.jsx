@@ -11,7 +11,7 @@ export function Footer() {
       <div className="mx-auto max-w-7xl px-4 pt-10 pb-44 sm:px-6 md:pb-12 lg:px-8">
         <div className="flex flex-col items-center justify-between gap-6 text-center md:flex-row md:text-left">
           <div className="flex flex-col items-center md:items-start">
-            <BrandLogo variant="full" className="h-20 sm:h-22" />
+            <BrandLogo variant="full" lazy className="h-20 sm:h-22" />
             <p className="mt-3 max-w-sm text-xs leading-relaxed text-[var(--text-muted)]">
               Curated luxury car rentals, bridal vehicles, airport transfers,
               and chauffeur-driven tours across Sri Lanka.

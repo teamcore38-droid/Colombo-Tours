@@ -81,6 +81,7 @@ export function VehicleCard({
             src={primaryPhoto?.url}
             alt={primaryPhoto?.alt || vehicle.name}
             eager={eager}
+            sizes="(max-width: 767px) 94vw, (max-width: 1023px) 46vw, 31vw"
             className="h-full w-full object-cover object-center transition-transform duration-300 group-hover:scale-[1.03]"
           />
           <div

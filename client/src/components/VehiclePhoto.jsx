@@ -1,12 +1,15 @@
 import { CarFront } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { resolveApiUrl } from '../lib/api';
-import { optimizeCloudinaryDeliveryUrl } from '../lib/imageOptimize';
+import {
+  buildCloudinarySrcSet,
+  optimizeCloudinaryDeliveryUrl,
+} from '../lib/imageOptimize';
 
 /**
  * Lightweight image component with native lazy loading below the fold,
- * automatic Cloudinary f_auto/q_auto responsive delivery,
- * and a polished studio fallback when a vehicle photo is missing or fails to load.
+ * responsive Cloudinary f_auto/q_auto srcset delivery, instant studio shimmer
+ * while downloading, and a polished fallback when a photo is missing or fails.
  */
 export function VehiclePhoto({
   src,
@@ -14,17 +17,34 @@ export function VehiclePhoto({
   eager = false,
   priority = false,
   deliveryWidth = 960,
+  sizes = '(max-width: 767px) 94vw, (max-width: 1023px) 46vw, 31vw',
+  width = 960,
+  height = 600,
+  onLoad,
   className = 'h-full w-full object-cover',
 }) {
   const [failed, setFailed] = useState(false);
+  const [loaded, setLoaded] = useState(false);
+  const imgRef = useRef(null);
+
+  const normalizedUrl = src ? resolveApiUrl(src) : '';
+  const resolvedSrc = normalizedUrl
+    ? optimizeCloudinaryDeliveryUrl(normalizedUrl, deliveryWidth)
+    : '';
+  const resolvedSrcSet =
+    normalizedUrl && deliveryWidth >= 640
+      ? buildCloudinarySrcSet(normalizedUrl)
+      : '';
 
   useEffect(() => {
     setFailed(false);
-  }, [src]);
-
-  const resolvedSrc = src
-    ? optimizeCloudinaryDeliveryUrl(resolveApiUrl(src), deliveryWidth)
-    : '';
+    const el = imgRef.current;
+    if (el && el.complete && el.naturalWidth > 0) {
+      setLoaded(true);
+    } else {
+      setLoaded(false);
+    }
+  }, [resolvedSrc]);
 
   if (!resolvedSrc || failed) {
     return (
@@ -45,14 +65,31 @@ export function VehiclePhoto({
   }
 
   return (
-    <img
-      src={resolvedSrc}
-      alt={alt}
-      loading={eager || priority ? 'eager' : 'lazy'}
-      fetchPriority={priority ? 'high' : 'auto'}
-      decoding="async"
-      onError={() => setFailed(true)}
-      className={className}
-    />
+    <span className="relative block h-full w-full overflow-hidden">
+      {!loaded ? (
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 animate-pulse bg-gradient-to-br from-[#1C1C24] via-[#14141A] to-[#0E0E13]"
+        />
+      ) : null}
+      <img
+        ref={imgRef}
+        src={resolvedSrc}
+        srcSet={resolvedSrcSet || undefined}
+        sizes={resolvedSrcSet ? sizes : undefined}
+        alt={alt}
+        width={width}
+        height={height}
+        loading={eager || priority ? 'eager' : 'lazy'}
+        fetchPriority={priority ? 'high' : eager ? 'auto' : 'low'}
+        decoding={priority ? 'sync' : 'async'}
+        onLoad={(e) => {
+          setLoaded(true);
+          onLoad?.(e);
+        }}
+        onError={() => setFailed(true)}
+        className={`relative z-[1] ${className}`}
+      />
+    </span>
   );
 }

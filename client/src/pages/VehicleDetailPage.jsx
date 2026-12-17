@@ -385,6 +385,9 @@ export function VehicleDetailPage() {
                       eager
                       priority
                       deliveryWidth={1280}
+                      sizes="(max-width: 1023px) 95vw, 56vw"
+                      width={1280}
+                      height={800}
                       className="h-full w-full object-cover object-center"
                     />
                     {vehicle.isFeatured ? (

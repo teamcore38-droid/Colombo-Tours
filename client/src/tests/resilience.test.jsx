@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ErrorBoundary } from '../components/ErrorBoundary';
-import { apiFetch } from '../lib/api';
+import { apiFetch, shouldIncludeCredentials } from '../lib/api';
 
 function ThrowingComponent() {
   throw new Error('Simulated render failure');
@@ -81,5 +81,31 @@ describe('Client API Resilience & React ErrorBoundary', () => {
     expect(screen.getByText(/Something went wrong/i)).toBeInTheDocument();
     expect(screen.getByTestId('error-boundary-reload')).toBeInTheDocument();
     expect(consoleSpy).toHaveBeenCalled();
+  });
+
+  it('omits cookies on cacheable public GET endpoints while preserving credentials on auth, admin, fresh=1, and mutations', async () => {
+    expect(shouldIncludeCredentials('/api/bootstrap', 'GET')).toBe(false);
+    expect(shouldIncludeCredentials('/api/vehicles?category=suv', 'GET')).toBe(false);
+    expect(shouldIncludeCredentials('/api/bootstrap?fresh=1&v=123', 'GET')).toBe(true);
+    expect(shouldIncludeCredentials('/api/admin/bootstrap', 'GET')).toBe(true);
+    expect(shouldIncludeCredentials('/api/auth/me', 'GET')).toBe(true);
+    expect(shouldIncludeCredentials('/api/auth/login', 'POST')).toBe(true);
+
+    const fetchSpy = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      headers: new Headers({ 'content-type': 'application/json' }),
+      json: async () => ({ ok: true }),
+    });
+    vi.stubGlobal('fetch', fetchSpy);
+
+    await apiFetch('/api/bootstrap');
+    expect(fetchSpy.mock.calls[0][1].credentials).toBe('omit');
+
+    await apiFetch('/api/admin/bootstrap');
+    expect(fetchSpy.mock.calls[1][1].credentials).toBe('include');
+
+    await apiFetch('/api/bootstrap?fresh=1');
+    expect(fetchSpy.mock.calls[2][1].credentials).toBe('include');
   });
 });
