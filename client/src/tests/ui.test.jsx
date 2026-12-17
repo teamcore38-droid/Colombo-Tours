@@ -924,7 +924,7 @@ describe('Colombo Tours Storefront UI', () => {
       .querySelector('img');
     expect(cardImg.getAttribute('srcset')).toContain('w_640');
     expect(cardImg.getAttribute('srcset')).toContain('w_960');
-    expect(cardImg.getAttribute('srcset')).toContain('w_1280');
+    expect(cardImg.getAttribute('srcset')).not.toContain('w_1280');
 
     const webpSources = Array.from(
       document.querySelectorAll('picture source[type="image/webp"]')

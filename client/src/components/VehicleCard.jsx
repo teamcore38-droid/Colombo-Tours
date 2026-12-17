@@ -81,20 +81,24 @@ export function VehicleCard({
             src={primaryPhoto?.url}
             alt={primaryPhoto?.alt || vehicle.name}
             eager={eager}
-            sizes="(max-width: 767px) 94vw, (max-width: 1023px) 46vw, 31vw"
+            srcSetWidths={[640, 960]}
+            sizes="(max-width: 767px) 92vw, (max-width: 1023px) 46vw, 432px"
             className="h-full w-full object-cover object-center transition-transform duration-300 group-hover:scale-[1.03]"
           />
           <div
             aria-hidden="true"
             className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-black/75 via-black/25 to-transparent"
           />
-
-          {vehicle.isFeatured ? (
-            <span className="absolute left-3 top-3 rounded-full border border-[#D4AF37]/45 bg-black/70 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-[#E8CB7D] backdrop-blur-xs">
-              Featured
-            </span>
-          ) : null}
         </Link>
+
+        {vehicle.isFeatured ? (
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute left-3 top-3 z-10 rounded-full border border-[#D4AF37]/45 bg-black/70 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-[#E8CB7D] backdrop-blur-xs"
+          >
+            Featured
+          </span>
+        ) : null}
 
         {onSelectForEnquiry ? (
           <button

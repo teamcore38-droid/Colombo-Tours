@@ -47,7 +47,7 @@ export function LanguageSwitcher({ className = '' }) {
         onClick={() => setOpen((prev) => !prev)}
         aria-haspopup="listbox"
         aria-expanded={open}
-        aria-label={`Change language (current: ${currentLanguage.label})`}
+        aria-label={`${currentLanguage.shortLabel} — Change language (${currentLanguage.label})`}
         title="Change website language"
         data-testid="language-switcher-btn"
         className="inline-flex h-8 sm:h-9 items-center gap-1.5 rounded-full border border-[var(--border-gold)] bg-[var(--bg-pill)] px-2.5 sm:px-3 text-xs font-medium text-[var(--text-primary)] transition-colors hover:border-[var(--border-gold-strong)] hover:bg-[var(--gold-soft-bg)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--gold-bright)] cursor-pointer"

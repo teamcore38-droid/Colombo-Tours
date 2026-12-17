@@ -22,7 +22,7 @@ export function HeroBanner({
   settings,
   loading = false,
   onViewSpecs,
-  autoPlayMs = 4500,
+  autoPlayMs = 7500,
 }) {
   const inRouter = useInRouterContext();
   const [activeIndex, setActiveIndex] = useState(0);
@@ -170,10 +170,11 @@ export function HeroBanner({
                           alt={photo?.alt || vehicle.name}
                           eager={idx === 0 && isActive}
                           priority={idx === 0 && isActive}
-                          deliveryWidth={1280}
-                          sizes="(max-width: 1023px) 95vw, 50vw"
-                          width={1280}
-                          height={720}
+                          deliveryWidth={960}
+                          srcSetWidths={[640, 960]}
+                          sizes="(max-width: 1023px) 94vw, 600px"
+                          width={960}
+                          height={540}
                           onLoad={
                             idx === 0
                               ? () => setUnlockedAdjacent(true)
@@ -321,7 +322,7 @@ export function HeroBanner({
             </button>
 
             <div
-              className="flex items-center gap-2"
+              className="flex items-center gap-1"
               role="tablist"
               aria-label="Featured vehicles"
             >
@@ -336,12 +337,17 @@ export function HeroBanner({
                     setUnlockedAdjacent(true);
                     setActiveIndex(idx);
                   }}
-                  className={`h-2 rounded-full transition-all cursor-pointer ${
-                    idx === safeIndex
-                      ? 'w-5 bg-[#E1C06F]'
-                      : 'w-2 bg-white/30 hover:bg-white/50'
-                  }`}
-                />
+                  className="inline-flex h-6 min-w-6 items-center justify-center rounded-full cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--gold-bright)]"
+                >
+                  <span
+                    aria-hidden="true"
+                    className={`block h-2 rounded-full transition-all ${
+                      idx === safeIndex
+                        ? 'w-5 bg-[#E1C06F]'
+                        : 'w-2 bg-white/30 hover:bg-white/50'
+                    }`}
+                  />
+                </button>
               ))}
             </div>
 

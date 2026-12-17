@@ -23,6 +23,10 @@ export function createApp({ skipDbMiddleware = false } = {}) {
   app.use(
     helmet({
       crossOriginResourcePolicy: { policy: 'cross-origin' },
+      hsts: {
+        maxAge: 63072000,
+        includeSubDomains: false,
+      },
     })
   );
 

@@ -17,6 +17,7 @@ export function VehiclePhoto({
   eager = false,
   priority = false,
   deliveryWidth = 960,
+  srcSetWidths,
   sizes = '(max-width: 767px) 94vw, (max-width: 1023px) 46vw, 31vw',
   width = 960,
   height = 600,
@@ -33,7 +34,7 @@ export function VehiclePhoto({
     : '';
   const resolvedSrcSet =
     normalizedUrl && deliveryWidth >= 640
-      ? buildCloudinarySrcSet(normalizedUrl)
+      ? buildCloudinarySrcSet(normalizedUrl, srcSetWidths)
       : '';
 
   useEffect(() => {

@@ -1,5 +1,5 @@
 import { Search, SlidersHorizontal, X } from 'lucide-react';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 
 export function SearchFilterBar({
   search,
@@ -10,6 +10,12 @@ export function SearchFilterBar({
   activeFilterCount,
 }) {
   const [open, setOpen] = useState(false);
+  const uid = useId();
+  const searchInputId = `fleet-search-${uid}`;
+  const filterPanelId = `fleet-filter-panel-${uid}`;
+  const transmissionId = `filter-transmission-${uid}`;
+  const chauffeurId = `filter-chauffeur-${uid}`;
+  const seatsId = `filter-seats-${uid}`;
 
   return (
     <div className="space-y-3">
@@ -20,6 +26,8 @@ export function SearchFilterBar({
           aria-hidden="true"
         />
         <input
+          id={searchInputId}
+          name="vehicleSearch"
           type="search"
           value={search}
           onChange={(e) => onSearchChange(e.target.value)}
@@ -48,7 +56,7 @@ export function SearchFilterBar({
           type="button"
           onClick={() => setOpen((prev) => !prev)}
           aria-expanded={open}
-          aria-controls="fleet-filter-panel"
+          aria-controls={filterPanelId}
           data-testid="fleet-filter-toggle"
           className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs sm:text-sm font-medium transition-colors cursor-pointer ${
             open || activeFilterCount > 0
@@ -69,19 +77,20 @@ export function SearchFilterBar({
       {/* Expandable filter drawer */}
       {open ? (
         <div
-          id="fleet-filter-panel"
+          id={filterPanelId}
           className="rounded-xl border border-[var(--border-gold)] bg-[var(--bg-card)] p-4 shadow-sm"
         >
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <div>
               <label
-                htmlFor="filter-transmission"
+                htmlFor={transmissionId}
                 className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]"
               >
                 Transmission
               </label>
               <select
-                id="filter-transmission"
+                id={transmissionId}
+                name="transmission"
                 value={filters.transmission}
                 onChange={(e) =>
                   onFilterChange({ ...filters, transmission: e.target.value })
@@ -96,13 +105,14 @@ export function SearchFilterBar({
 
             <div>
               <label
-                htmlFor="filter-chauffeur"
+                htmlFor={chauffeurId}
                 className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]"
               >
                 Chauffeur Option
               </label>
               <select
-                id="filter-chauffeur"
+                id={chauffeurId}
+                name="chauffeur"
                 value={filters.chauffeur}
                 onChange={(e) =>
                   onFilterChange({ ...filters, chauffeur: e.target.value })
@@ -118,13 +128,14 @@ export function SearchFilterBar({
 
             <div>
               <label
-                htmlFor="filter-seats"
+                htmlFor={seatsId}
                 className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]"
               >
                 Seating Capacity
               </label>
               <select
-                id="filter-seats"
+                id={seatsId}
+                name="minSeats"
                 value={filters.minSeats}
                 onChange={(e) =>
                   onFilterChange({ ...filters, minSeats: e.target.value })

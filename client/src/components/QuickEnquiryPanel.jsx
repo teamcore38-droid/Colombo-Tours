@@ -288,8 +288,13 @@ export function QuickEnquiryPanel({
         ) : null}
 
         {/* Chauffeur preference checkbox */}
-        <label className="flex items-center gap-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-input)] px-3 py-2.5 text-xs sm:text-sm text-[var(--text-secondary)] cursor-pointer">
+        <label
+          htmlFor="qe-chauffeur"
+          className="flex items-center gap-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-input)] px-3 py-2.5 text-xs sm:text-sm text-[var(--text-secondary)] cursor-pointer"
+        >
           <input
+            id="qe-chauffeur"
+            name="chauffeurPreferred"
             type="checkbox"
             checked={chauffeurPreferred}
             onChange={(e) => setChauffeurPreferred(e.target.checked)}

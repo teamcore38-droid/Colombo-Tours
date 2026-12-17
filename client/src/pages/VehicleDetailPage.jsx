@@ -746,8 +746,13 @@ function VehicleBookingCard({
               </div>
             </div>
 
-            <label className="flex items-center gap-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-input)] px-3 py-2.5 text-xs text-[var(--text-secondary)] cursor-pointer select-none">
+            <label
+              htmlFor={`${testIdPrefix}-chauffeur`}
+              className="flex items-center gap-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-input)] px-3 py-2.5 text-xs text-[var(--text-secondary)] cursor-pointer select-none"
+            >
               <input
+                id={`${testIdPrefix}-chauffeur`}
+                name="chauffeurPreferred"
                 type="checkbox"
                 checked={chauffeurPreferred}
                 onChange={(e) => setChauffeurPreferred(e.target.checked)}

@@ -46,6 +46,10 @@ describe('Colombo Tours API', () => {
     const res = await request(app).get('/api/health');
     expect(res.status).toBe(200);
     expect(res.headers['cache-control']).toBe('no-store');
+    expect(res.headers['strict-transport-security']).toBe('max-age=63072000');
+    expect(res.headers['strict-transport-security']).not.toContain(
+      'includeSubDomains'
+    );
     expect(res.body.status).toBe('ok');
     expect(res.body.database).toBe('connected');
     expect(typeof res.body.dbLatencyMs).toBe('number');
