@@ -9,6 +9,7 @@ import {
   normalizeTelegramHandle,
   normalizeWeChatId,
   normalizeWhatsAppNumber,
+  sanitizeGoogleMapsUrl,
   sanitizeSafeImageUrl,
   sanitizeTelegramLink,
   sanitizeWeChatLink,
@@ -176,6 +177,23 @@ function sanitizeBackupSettings(rawSettings) {
     supportGreeting: String(rawSettings.supportGreeting || '')
       .trim()
       .slice(0, 400),
+    businessAddress: String(rawSettings.businessAddress || '')
+      .trim()
+      .slice(0, 240),
+    googleMapsUrl: sanitizeGoogleMapsUrl(
+      String(rawSettings.googleMapsUrl || '')
+    ),
+    openingHours:
+      String(rawSettings.openingHours || '').trim().slice(0, 120) ||
+      'Open 24/7',
+    companyPhotos: sanitizeBackupPhotos(rawSettings.companyPhotos)
+      .slice(0, 8)
+      .map(({ url, alt, storageProvider, mediaId }) => ({
+        url,
+        alt,
+        storageProvider,
+        mediaId,
+      })),
   };
 }
 

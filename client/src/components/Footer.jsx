@@ -62,8 +62,35 @@ export function Footer() {
             © {new Date().getFullYear()} {settings.companyName}. All rights
             reserved.
           </span>
-          <span>
-            Colombo, Sri Lanka · Enquiries via WhatsApp, Telegram &amp; WeChat
+          <span className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1">
+            <span>
+              {settings.businessAddress || 'Colombo, Sri Lanka'} ·{' '}
+              {settings.openingHours || 'Open 24/7'}
+            </span>
+            {settings.whatsappNumber && settings.whatsappDisplay ? (
+              <>
+                <span aria-hidden="true">·</span>
+                <a
+                  href={`tel:+${settings.whatsappNumber}`}
+                  className="hover:text-[var(--gold-accent)] transition-colors"
+                >
+                  {settings.whatsappDisplay}
+                </a>
+              </>
+            ) : null}
+            {settings.googleMapsUrl ? (
+              <>
+                <span aria-hidden="true">·</span>
+                <a
+                  href={settings.googleMapsUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="hover:text-[var(--gold-accent)] transition-colors"
+                >
+                  Google Maps
+                </a>
+              </>
+            ) : null}
           </span>
         </div>
       </div>

@@ -1005,4 +1005,59 @@ describe('Colombo Tours API', () => {
       expect(csp.value).toContain(`'${expectedHash}'`);
     }
   });
+
+  it('serves a dynamic /sitemap.xml with published vehicles only and validates business Google Maps URLs', async () => {
+    const sitemapRes = await request(app).get('/sitemap.xml');
+    expect(sitemapRes.status).toBe(200);
+    expect(sitemapRes.headers['content-type']).toContain('application/xml');
+    expect(sitemapRes.headers['cdn-cache-control']).toContain('s-maxage=3600');
+    expect(sitemapRes.text).toContain(
+      '<loc>https://www.colombotours.lk/</loc>'
+    );
+    expect(sitemapRes.text).toContain(
+      'https://www.colombotours.lk/vehicle/2024-bmw-i7-xdrive60'
+    );
+
+    const agent = request.agent(app);
+    const loginRes = await agent.post('/api/auth/login').send({
+      email: 'admin@colombotours.lk',
+      password: 'CliRecovered#Luxury2026!',
+    });
+    expect(loginRes.status).toBe(200);
+
+    // Reject non-Google or plain HTTP Maps links
+    const badMap = await agent
+      .put('/api/admin/settings')
+      .send({ googleMapsUrl: 'https://evil.example/maps/colombo' });
+    expect(badMap.status).toBe(400);
+
+    const httpMap = await agent
+      .put('/api/admin/settings')
+      .send({ googleMapsUrl: 'http://maps.google.com/?q=Colombo' });
+    expect(httpMap.status).toBe(400);
+
+    // Accept valid HTTPS Google Maps link & business hours/address
+    const goodProfile = await agent.put('/api/admin/settings').send({
+      businessAddress: 'Colombo 08, Sri Lanka',
+      googleMapsUrl: 'https://maps.app.goo.gl/ColomboToursTest123',
+      openingHours: 'Open 24/7',
+    });
+    expect(goodProfile.status).toBe(200);
+    expect(goodProfile.body.settings.businessAddress).toBe(
+      'Colombo 08, Sri Lanka'
+    );
+    expect(goodProfile.body.settings.googleMapsUrl).toBe(
+      'https://maps.app.goo.gl/ColomboToursTest123'
+    );
+    expect(goodProfile.body.settings.openingHours).toBe('Open 24/7');
+
+    // Unpublished vehicles must NOT appear in /sitemap.xml
+    const draftRes = await agent.post('/api/admin/vehicles').send({
+      name: 'Hidden Draft Limo',
+      isPublished: false,
+    });
+    expect(draftRes.status).toBe(201);
+    const sitemapAfterDraft = await request(app).get('/sitemap.xml');
+    expect(sitemapAfterDraft.text).not.toContain('hidden-draft-limo');
+  });
 });

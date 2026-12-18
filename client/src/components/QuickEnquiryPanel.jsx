@@ -38,6 +38,8 @@ export function QuickEnquiryPanel({
   wechatQrUrl,
   selectedVehicleName = '',
   onClearSelectedVehicle,
+  selectedLocation = '',
+  onClearSelectedLocation,
 }) {
   const site = useOptionalSite();
   const [selectedTarget, setSelectedTarget] = useState('');
@@ -50,6 +52,7 @@ export function QuickEnquiryPanel({
   const effectiveTarget = selectedVehicleName
     ? `vehicle:${selectedVehicleName}`
     : selectedTarget;
+  const effectivePickupLocation = selectedLocation || pickupLocation;
 
   const dateError = useMemo(
     () => validateRentalDates(pickupDate, returnDate, todayIso),
@@ -90,7 +93,7 @@ export function QuickEnquiryPanel({
         targetType,
         targetName,
         vehicle: matchedVehicle,
-        pickupLocation,
+        pickupLocation: effectivePickupLocation,
         pickupDate,
         returnDate,
         chauffeurPreferred,
@@ -99,7 +102,7 @@ export function QuickEnquiryPanel({
       targetType,
       targetName,
       matchedVehicle,
-      pickupLocation,
+      effectivePickupLocation,
       pickupDate,
       returnDate,
       chauffeurPreferred,
@@ -148,6 +151,13 @@ export function QuickEnquiryPanel({
       onClearSelectedVehicle();
     }
     setSelectedTarget(value);
+  };
+
+  const handleLocationChange = (value) => {
+    if (selectedLocation && onClearSelectedLocation) {
+      onClearSelectedLocation();
+    }
+    setPickupLocation(value);
   };
 
   return (
@@ -221,8 +231,8 @@ export function QuickEnquiryPanel({
             id="qe-location"
             type="text"
             list="sri-lanka-locations"
-            value={pickupLocation}
-            onChange={(e) => setPickupLocation(e.target.value)}
+            value={effectivePickupLocation}
+            onChange={(e) => handleLocationChange(e.target.value)}
             placeholder="e.g., Airport (CMB), Colombo, Kandy..."
             data-testid="quick-enquiry-location"
             className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-input)] px-3 py-2.5 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--border-gold-strong)] focus:outline-none"

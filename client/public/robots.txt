@@ -3,3 +3,6 @@ Allow: /
 Disallow: /admin
 Disallow: /admin/
 Disallow: /api/
+Disallow: /v/
+
+Sitemap: https://www.colombotours.lk/sitemap.xml

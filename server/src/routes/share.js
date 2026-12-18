@@ -176,6 +176,7 @@ export function createShareRouter({ skipDbMiddleware = false } = {}) {
 
       const origin = resolveRequestOrigin(req);
       const shareUrl = `${origin}/v/${encodeURIComponent(safeSlug)}`;
+      const canonicalUrl = `${origin}${targetPath}`;
       const title = `${vehicle.name} — Colombo Tours`;
       const description = buildVehicleSummary(vehicle);
       const primaryPhoto =
@@ -188,6 +189,7 @@ export function createShareRouter({ skipDbMiddleware = false } = {}) {
       const safeTitle = escapeHtml(title);
       const safeDesc = escapeHtml(description);
       const safeShareUrl = escapeHtml(shareUrl);
+      const safeCanonicalUrl = escapeHtml(canonicalUrl);
       const safeTargetPath = escapeHtml(targetPath);
       const safeName = escapeHtml(vehicle.name);
 
@@ -206,7 +208,7 @@ export function createShareRouter({ skipDbMiddleware = false } = {}) {
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>${safeTitle}</title>
   <meta name="description" content="${safeDesc}" />
-  <link rel="canonical" href="${safeShareUrl}" />
+  <link rel="canonical" href="${safeCanonicalUrl}" />
   <meta property="og:site_name" content="Colombo Tours" />
   <meta property="og:type" content="website" />
   <meta property="og:title" content="${safeTitle}" />

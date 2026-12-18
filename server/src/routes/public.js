@@ -16,6 +16,7 @@ import {
   normalizeTelegramHandle,
   normalizeWeChatId,
   normalizeWhatsAppNumber,
+  sanitizeGoogleMapsUrl,
   sanitizeSafeImageUrl,
   sanitizeTelegramLink,
   sanitizeWeChatLink,
@@ -152,6 +153,24 @@ export function serializeSettings(doc) {
     supportGreeting:
       doc?.supportGreeting ||
       'Hello Colombo Tours, I’d like to enquire about renting a vehicle. Could you assist me?',
+    businessAddress: String(doc?.businessAddress || '').trim(),
+    googleMapsUrl: sanitizeGoogleMapsUrl(doc?.googleMapsUrl || ''),
+    openingHours: String(doc?.openingHours || 'Open 24/7').trim() || 'Open 24/7',
+    companyPhotos: Array.isArray(doc?.companyPhotos)
+      ? doc.companyPhotos
+          .map((p) => {
+            const safeUrl = sanitizeSafeImageUrl(p?.url || '');
+            if (!safeUrl) return null;
+            return {
+              url: safeUrl,
+              alt: String(p?.alt || '').trim().slice(0, 160),
+              storageProvider: p?.storageProvider || 'external',
+              mediaId: String(p?.mediaId || '').trim().slice(0, 200),
+            };
+          })
+          .filter(Boolean)
+          .slice(0, 8)
+      : [],
     updatedAt: doc?.updatedAt || null,
   };
 }

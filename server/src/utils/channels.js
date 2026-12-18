@@ -170,6 +170,46 @@ export function isValidWeChatLink(raw) {
   return Boolean(sanitizeWeChatLink(raw));
 }
 
+const GOOGLE_MAPS_HOSTS = new Set([
+  'maps.google.com',
+  'www.google.com',
+  'google.com',
+  'maps.app.goo.gl',
+  'goo.gl',
+]);
+
+export function sanitizeGoogleMapsUrl(raw) {
+  if (typeof raw !== 'string') return '';
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed.length > 500 || /\s/.test(trimmed)) return '';
+
+  let parsed;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    return '';
+  }
+
+  if (parsed.protocol !== 'https:') return '';
+  const host = parsed.hostname.toLowerCase();
+  if (!GOOGLE_MAPS_HOSTS.has(host)) return '';
+
+  // Restrict generic google.com / goo.gl links specifically to /maps paths
+  if (
+    (host === 'www.google.com' || host === 'google.com' || host === 'goo.gl') &&
+    !parsed.pathname.toLowerCase().startsWith('/maps')
+  ) {
+    return '';
+  }
+
+  if (!parsed.pathname || parsed.pathname === '/') return '';
+  return parsed.toString();
+}
+
+export function isValidGoogleMapsUrl(raw) {
+  return Boolean(sanitizeGoogleMapsUrl(raw));
+}
+
 /**
  * Allows only safe relative site/API paths or HTTPS URLs for uploaded WeChat QR images.
  * Blocks javascript:, data:, whitespace, and arbitrary non-HTTP schemes.

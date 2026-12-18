@@ -19,6 +19,7 @@ import {
   saveUploadedImage,
 } from '../utils/storage.js';
 import {
+  isValidGoogleMapsUrl,
   isValidTelegramHandle,
   isValidTelegramLink,
   isValidWeChatId,
@@ -28,6 +29,7 @@ import {
   normalizeTelegramHandle,
   normalizeWeChatId,
   normalizeWhatsAppNumber,
+  sanitizeGoogleMapsUrl,
   sanitizeSafeImageUrl,
   sanitizeTelegramLink,
   sanitizeWeChatLink,
@@ -1095,9 +1097,62 @@ router.put('/settings', async (req, res, next) => {
         .slice(0, 400);
     }
 
+    if (req.body?.businessAddress !== undefined) {
+      settings.businessAddress = String(req.body.businessAddress || '')
+        .trim()
+        .slice(0, 240);
+    }
+
+    if (req.body?.googleMapsUrl !== undefined) {
+      const raw = String(req.body.googleMapsUrl || '').trim();
+      if (raw === '') {
+        settings.googleMapsUrl = '';
+      } else {
+        if (!isValidGoogleMapsUrl(raw)) {
+          return res.status(400).json({
+            error:
+              'Enter a valid HTTPS Google Maps link (e.g., https://maps.app.goo.gl/... or https://www.google.com/maps/...).',
+          });
+        }
+        settings.googleMapsUrl = sanitizeGoogleMapsUrl(raw);
+      }
+    }
+
+    if (req.body?.openingHours !== undefined) {
+      const v = String(req.body.openingHours || '').trim().slice(0, 120);
+      settings.openingHours = v || 'Open 24/7';
+    }
+
+    let removedCompanyPhotos = [];
+    if (req.body?.companyPhotos !== undefined) {
+      const prevCompanyPhotos = Array.isArray(settings.companyPhotos)
+        ? settings.companyPhotos.map((p) => ({
+            url: p.url,
+            storageProvider: p.storageProvider,
+            mediaId: p.mediaId,
+          }))
+        : [];
+      const nextCompanyPhotos = sanitizePhotos(req.body.companyPhotos)
+        .slice(0, 8)
+        .map(({ url, alt, storageProvider, mediaId }) => ({
+          url,
+          alt,
+          storageProvider,
+          mediaId,
+        }));
+      const keptUrls = new Set(nextCompanyPhotos.map((p) => p.url));
+      removedCompanyPhotos = prevCompanyPhotos.filter(
+        (p) => !keptUrls.has(p.url)
+      );
+      settings.companyPhotos = nextCompanyPhotos;
+    }
+
     await settings.save();
     if (removedQrPhoto) {
       await deleteStoredImage(removedQrPhoto);
+    }
+    if (removedCompanyPhotos.length > 0) {
+      await Promise.all(removedCompanyPhotos.map((p) => deleteStoredImage(p)));
     }
     return res.json({ settings: serializeSettings(settings.toObject()) });
   } catch (error) {

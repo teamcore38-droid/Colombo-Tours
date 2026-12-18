@@ -120,6 +120,39 @@ const siteSettingsSchema = new mongoose.Schema(
       trim: true,
       maxlength: 400,
     },
+    businessAddress: {
+      type: String,
+      default: '',
+      trim: true,
+      maxlength: 240,
+    },
+    googleMapsUrl: {
+      type: String,
+      default: '',
+      trim: true,
+      maxlength: 500,
+    },
+    openingHours: {
+      type: String,
+      default: 'Open 24/7',
+      trim: true,
+      maxlength: 120,
+    },
+    companyPhotos: {
+      type: [
+        {
+          url: { type: String, required: true, trim: true, maxlength: 500 },
+          alt: { type: String, default: '', trim: true, maxlength: 160 },
+          storageProvider: {
+            type: String,
+            enum: ['static', 'cloudinary', 'vercel-blob', 'mongodb', 'external'],
+            default: 'external',
+          },
+          mediaId: { type: String, default: '', trim: true, maxlength: 200 },
+        },
+      ],
+      default: [],
+    },
   },
   { timestamps: true }
 );

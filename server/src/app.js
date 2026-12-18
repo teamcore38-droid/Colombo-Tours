@@ -12,6 +12,7 @@ import adminRoutes from './routes/admin.js';
 import authRoutes from './routes/auth.js';
 import mediaRoutes from './routes/media.js';
 import publicRoutes from './routes/public.js';
+import { createSeoRouter } from './routes/seo.js';
 import { createShareRouter } from './routes/share.js';
 import { ensureBootstrapped } from './utils/seed.js';
 
@@ -118,6 +119,7 @@ export function createApp({ skipDbMiddleware = false } = {}) {
 
   const sameOriginGuard = createSameOriginGuard(allowedOrigins);
 
+  app.use('/', createSeoRouter({ skipDbMiddleware }));
   app.use('/v', createShareRouter({ skipDbMiddleware }));
 
   app.use('/api/auth', sameOriginGuard, authRoutes);

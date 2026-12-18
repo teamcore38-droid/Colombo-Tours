@@ -7,7 +7,7 @@ export function CategoryPills({
     <div
       role="tablist"
       aria-label="Vehicle categories"
-      className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar"
+      className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar lg:flex-wrap lg:overflow-visible"
     >
       <button
         type="button"

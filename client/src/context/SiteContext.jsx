@@ -37,6 +37,10 @@ const DEFAULT_SETTINGS = {
     'Chauffeur-driven flagship sedans, luxury SUVs, and bespoke transfers across Sri Lanka.',
   supportGreeting:
     'Hello Colombo Tours, I’d like to enquire about renting a vehicle. Could you assist me?',
+  businessAddress: '',
+  googleMapsUrl: '',
+  openingHours: 'Open 24/7',
+  companyPhotos: [],
 };
 
 const SiteContext = createContext(null);

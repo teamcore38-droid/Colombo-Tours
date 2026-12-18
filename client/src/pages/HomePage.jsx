@@ -10,9 +10,14 @@ import { HeroBanner } from '../components/HeroBanner';
 import { QuickEnquiryPanel } from '../components/QuickEnquiryPanel';
 import { SearchFilterBar } from '../components/SearchFilterBar';
 import { ServicesSection } from '../components/ServicesSection';
+import {
+  buildFactualFaqs,
+  SriLankaCoverageFaq,
+} from '../components/SriLankaCoverageFaq';
 import { VehicleCard } from '../components/VehicleCard';
 import { WeChatEnquiryModal } from '../components/WeChatEnquiryModal';
 import { useSite } from '../context/SiteContext';
+import { SITE_CANONICAL_ORIGIN, usePageSeo } from '../hooks/usePageSeo';
 import { sanitizeVehicleSlug } from '../lib/channels';
 
 const INITIAL_FILTERS = {
@@ -44,6 +49,90 @@ export function HomePage() {
   const [activeCategory, setActiveCategory] = useState('all');
   const [filters, setFilters] = useState(INITIAL_FILTERS);
   const [enquiryVehicleName, setEnquiryVehicleName] = useState('');
+  const [enquiryLocation, setEnquiryLocation] = useState('');
+
+  const homeJsonLd = useMemo(() => {
+    const faqs = buildFactualFaqs(settings);
+    const graph = [
+      {
+        '@type': 'FAQPage',
+        mainEntity: faqs.map((faq) => ({
+          '@type': 'Question',
+          name: faq.question,
+          acceptedAnswer: {
+            '@type': 'Answer',
+            text: faq.answer,
+          },
+        })),
+      },
+    ];
+
+    if (vehicles.length > 0) {
+      graph.push({
+        '@type': 'ItemList',
+        name: `${settings.companyName || 'Colombo Tours'} Vehicle Rental Fleet in Sri Lanka`,
+        numberOfItems: vehicles.length,
+        itemListElement: vehicles.slice(0, 30).map((v, idx) => ({
+          '@type': 'ListItem',
+          position: idx + 1,
+          name: v.name,
+          url: `${SITE_CANONICAL_ORIGIN}/vehicle/${encodeURIComponent(v.slug)}`,
+        })),
+      });
+    }
+
+    if (
+      settings.businessAddress ||
+      settings.googleMapsUrl ||
+      settings.companyPhotos?.length > 0
+    ) {
+      const bizNode = {
+        '@type': 'AutoRental',
+        '@id': `${SITE_CANONICAL_ORIGIN}/#business`,
+        name: settings.companyName || 'Colombo Tours',
+        url: `${SITE_CANONICAL_ORIGIN}/`,
+        openingHours: 'Mo-Su 00:00-23:59',
+      };
+      if (settings.whatsappDisplay) {
+        bizNode.telephone = settings.whatsappDisplay;
+      }
+      if (settings.businessAddress) {
+        bizNode.address = {
+          '@type': 'PostalAddress',
+          streetAddress: settings.businessAddress,
+          addressLocality: 'Colombo',
+          addressCountry: 'LK',
+        };
+      }
+      if (settings.googleMapsUrl) {
+        bizNode.hasMap = settings.googleMapsUrl;
+      }
+      if (settings.companyPhotos?.length > 0) {
+        bizNode.image = settings.companyPhotos
+          .map((p) =>
+            p.url?.startsWith('/')
+              ? `${SITE_CANONICAL_ORIGIN}${p.url}`
+              : p.url
+          )
+          .filter(Boolean);
+      }
+      graph.push(bizNode);
+    }
+
+    return {
+      '@context': 'https://schema.org',
+      '@graph': graph,
+    };
+  }, [settings, vehicles]);
+
+  usePageSeo({
+    title: `${settings.companyName || 'Colombo Tours'} — Rent a Vehicle & Car Rental in Colombo, Sri Lanka`,
+    description:
+      'Rent a vehicle in Sri Lanka with Colombo Tours. Chauffeur-driven & self-drive cars, SUVs, vans, wedding cars, and 24/7 Bandaranaike Airport (BIA) transfers in Colombo, Kandy, Galle, Negombo & island-wide.',
+    canonicalPath: '/',
+    jsonLdId: 'ct-home-jsonld',
+    jsonLd: homeJsonLd,
+  });
 
   // Backward-compatible redirect: legacy /?vehicle=<slug> links open the dedicated vehicle page
   const requestedVehicleSlug = sanitizeVehicleSlug(
@@ -140,6 +229,14 @@ export function HomePage() {
 
   const handleSelectForEnquiry = (vehicle) => {
     setEnquiryVehicleName(vehicle.name);
+    const panel = document.getElementById('quick-enquiry');
+    if (panel) {
+      panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+  };
+
+  const handleSelectLocation = (loc) => {
+    setEnquiryLocation(loc);
     const panel = document.getElementById('quick-enquiry');
     if (panel) {
       panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
@@ -360,6 +457,8 @@ export function HomePage() {
               wechatQrUrl={settings.wechatQrUrl}
               selectedVehicleName={enquiryVehicleName}
               onClearSelectedVehicle={() => setEnquiryVehicleName('')}
+              selectedLocation={enquiryLocation}
+              onClearSelectedLocation={() => setEnquiryLocation('')}
             />
           </div>
         </div>
@@ -368,6 +467,12 @@ export function HomePage() {
         <ServicesSection
           services={services}
           whatsappNumber={settings.whatsappNumber}
+        />
+
+        {/* Factual Sri Lanka Coverage, 24/7 Contact, Optional Company Gallery & FAQ */}
+        <SriLankaCoverageFaq
+          settings={settings}
+          onSelectLocation={handleSelectLocation}
         />
       </main>
 

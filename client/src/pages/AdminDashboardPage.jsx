@@ -99,6 +99,10 @@ export function AdminDashboardPage() {
     heroHeadline: '',
     heroSubheadline: '',
     supportGreeting: '',
+    businessAddress: '',
+    googleMapsUrl: '',
+    openingHours: 'Open 24/7',
+    companyPhotos: [],
   });
   const [channelStatus, setChannelStatus] = useState({
     whatsapp: false,
@@ -106,6 +110,7 @@ export function AdminDashboardPage() {
     wechat: false,
   });
   const [uploadingWeChatQr, setUploadingWeChatQr] = useState(false);
+  const [uploadingCompanyPhotos, setUploadingCompanyPhotos] = useState(false);
   const [verifyingTelegram, setVerifyingTelegram] = useState(false);
   const [telegramVerifyResult, setTelegramVerifyResult] = useState(null);
 
@@ -196,6 +201,12 @@ export function AdminDashboardPage() {
       heroHeadline: saved.heroHeadline || '',
       heroSubheadline: saved.heroSubheadline || '',
       supportGreeting: saved.supportGreeting || '',
+      businessAddress: saved.businessAddress || '',
+      googleMapsUrl: saved.googleMapsUrl || '',
+      openingHours: saved.openingHours || 'Open 24/7',
+      companyPhotos: Array.isArray(saved.companyPhotos)
+        ? saved.companyPhotos
+        : [],
     });
     setChannelStatus({
       whatsapp: Boolean(saved.whatsappConfigured),
@@ -561,6 +572,58 @@ export function AdminDashboardPage() {
     }
   };
 
+  const handleUploadCompanyPhotos = async (e) => {
+    const files = Array.from(e.target.files || []);
+    e.target.value = '';
+    if (!files.length) return;
+
+    const currentCount = (settingsForm.companyPhotos || []).length;
+    const remaining = Math.max(0, 8 - currentCount);
+    if (remaining === 0) {
+      showError('You can add up to 8 company photos.');
+      return;
+    }
+
+    const selected = files.slice(0, remaining);
+    setUploadingCompanyPhotos(true);
+    try {
+      const optimizedFiles = await Promise.all(
+        selected.map((file) =>
+          optimizeImageForUpload(file, { maxWidth: 1280, maxHeight: 960 })
+        )
+      );
+      const fd = new FormData();
+      optimizedFiles.forEach((file) => fd.append('photos', file));
+      const data = await apiFetch('/api/admin/uploads', {
+        method: 'POST',
+        body: fd,
+      });
+      const uploaded = Array.isArray(data?.photos) ? data.photos : [];
+      if (!uploaded.length) {
+        throw new Error('Company photo upload failed.');
+      }
+      setSettingsForm((prev) => ({
+        ...prev,
+        companyPhotos: [
+          ...(prev.companyPhotos || []),
+          ...uploaded.map((p) => ({
+            url: p.url,
+            alt: p.alt || '',
+            storageProvider: p.storageProvider || 'external',
+            mediaId: p.mediaId || '',
+          })),
+        ].slice(0, 8),
+      }));
+      showToast(
+        `Uploaded ${uploaded.length} company photo(s). Click "Save Settings" to publish.`
+      );
+    } catch (err) {
+      showError(err.message || 'Could not upload company photos.');
+    } finally {
+      setUploadingCompanyPhotos(false);
+    }
+  };
+
   const handleVerifyTelegram = async () => {
     setVerifyingTelegram(true);
     setTelegramVerifyResult(null);
@@ -598,6 +661,12 @@ export function AdminDashboardPage() {
       wechatId: settingsForm.wechatId.trim(),
       wechatLink: settingsForm.wechatLink.trim(),
       wechatQrUrl: settingsForm.wechatQrUrl.trim(),
+      businessAddress: settingsForm.businessAddress.trim(),
+      googleMapsUrl: settingsForm.googleMapsUrl.trim(),
+      openingHours: settingsForm.openingHours.trim() || 'Open 24/7',
+      companyPhotos: Array.isArray(settingsForm.companyPhotos)
+        ? settingsForm.companyPhotos
+        : [],
       ...(overrides || {}),
     };
 
@@ -2208,6 +2277,168 @@ export function AdminDashboardPage() {
                     }
                     className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-input)] px-3 py-2 text-sm text-[var(--text-primary)]"
                   />
+                </div>
+              </div>
+
+              {/* Business Location, Hours & Company Gallery (SEO & Storefront) */}
+              <div className="border-t border-[var(--border-subtle)] pt-5 space-y-4">
+                <div>
+                  <h3 className="text-sm font-semibold text-[var(--text-primary)]">
+                    Business Location, Hours &amp; Company Photos (SEO)
+                  </h3>
+                  <p className="mt-0.5 text-xs text-[var(--text-muted)]">
+                    Add your official public address, Google Maps link, and real
+                    company/office photos anytime — they automatically appear on
+                    the storefront and in Google structured data.
+                  </p>
+                </div>
+
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <div>
+                    <label
+                      htmlFor="settings-opening-hours"
+                      className="mb-1 block text-xs text-[var(--text-secondary)]"
+                    >
+                      Opening Hours
+                    </label>
+                    <input
+                      id="settings-opening-hours"
+                      type="text"
+                      value={settingsForm.openingHours}
+                      onChange={(e) =>
+                        setSettingsForm({
+                          ...settingsForm,
+                          openingHours: e.target.value,
+                        })
+                      }
+                      placeholder="Open 24/7"
+                      className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-input)] px-3 py-2 text-sm text-[var(--text-primary)]"
+                    />
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor="settings-google-maps"
+                      className="mb-1 block text-xs text-[var(--text-secondary)]"
+                    >
+                      Google Maps Link (Optional)
+                    </label>
+                    <input
+                      id="settings-google-maps"
+                      type="url"
+                      value={settingsForm.googleMapsUrl}
+                      onChange={(e) =>
+                        setSettingsForm({
+                          ...settingsForm,
+                          googleMapsUrl: e.target.value,
+                        })
+                      }
+                      placeholder="https://maps.app.goo.gl/..."
+                      className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-input)] px-3 py-2 text-sm text-[var(--text-primary)]"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="settings-business-address"
+                    className="mb-1 block text-xs text-[var(--text-secondary)]"
+                  >
+                    Public Office / Pickup Address (Optional)
+                  </label>
+                  <input
+                    id="settings-business-address"
+                    type="text"
+                    value={settingsForm.businessAddress}
+                    onChange={(e) =>
+                      setSettingsForm({
+                        ...settingsForm,
+                        businessAddress: e.target.value,
+                      })
+                    }
+                    placeholder="Leave blank until ready (defaults to Colombo & Island-Wide, Sri Lanka)"
+                    className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-input)] px-3 py-2 text-sm text-[var(--text-primary)]"
+                  />
+                </div>
+
+                <div className="space-y-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-xs text-[var(--text-secondary)]">
+                      Company Photos ({(settingsForm.companyPhotos || []).length}
+                      /8)
+                    </span>
+                    <label className="inline-flex items-center gap-2 rounded-full border border-[var(--border-gold)] bg-[var(--bg-pill)] px-3.5 py-1.5 text-xs font-medium text-[var(--text-primary)] hover:border-[var(--border-gold-strong)] hover:bg-[var(--gold-soft-bg)] cursor-pointer">
+                      <Upload className="h-3.5 w-3.5 text-[var(--gold-accent)]" />
+                      <span>
+                        {uploadingCompanyPhotos
+                          ? 'Uploading...'
+                          : 'Upload Company Photos'}
+                      </span>
+                      <input
+                        type="file"
+                        accept="image/jpeg,image/png,image/webp,image/avif"
+                        multiple
+                        disabled={
+                          uploadingCompanyPhotos ||
+                          (settingsForm.companyPhotos || []).length >= 8
+                        }
+                        onChange={handleUploadCompanyPhotos}
+                        data-testid="admin-company-photos-input"
+                        className="sr-only"
+                      />
+                    </label>
+                  </div>
+
+                  {(settingsForm.companyPhotos || []).length > 0 ? (
+                    <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                      {(settingsForm.companyPhotos || []).map((photo, idx) => (
+                        <div
+                          key={`${photo.url}-${idx}`}
+                          className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-input)] p-2 space-y-2"
+                        >
+                          <div className="aspect-[16/10] w-full overflow-hidden rounded-lg bg-[#121216]">
+                            <img
+                              src={resolveApiUrl(photo.url)}
+                              alt={photo.alt || `Company photo ${idx + 1}`}
+                              className="h-full w-full object-cover"
+                            />
+                          </div>
+                          <input
+                            type="text"
+                            value={photo.alt || ''}
+                            onChange={(e) =>
+                              setSettingsForm((prev) => ({
+                                ...prev,
+                                companyPhotos: (prev.companyPhotos || []).map(
+                                  (item, i) =>
+                                    i === idx
+                                      ? { ...item, alt: e.target.value }
+                                      : item
+                                ),
+                              }))
+                            }
+                            placeholder="Caption (optional)"
+                            aria-label={`Caption for company photo ${idx + 1}`}
+                            className="w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2 py-1 text-[11px] text-[var(--text-primary)]"
+                          />
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setSettingsForm((prev) => ({
+                                ...prev,
+                                companyPhotos: (prev.companyPhotos || []).filter(
+                                  (_, i) => i !== idx
+                                ),
+                              }))
+                            }
+                            className="w-full rounded-full border border-red-500/35 py-1 text-[11px] font-medium text-red-500 hover:bg-red-500/10 cursor-pointer"
+                          >
+                            Remove
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  ) : null}
                 </div>
               </div>
 

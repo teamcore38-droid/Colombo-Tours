@@ -25,6 +25,7 @@ import { Header } from '../components/Header';
 import { VehiclePhoto } from '../components/VehiclePhoto';
 import { WeChatEnquiryModal } from '../components/WeChatEnquiryModal';
 import { useSite } from '../context/SiteContext';
+import { SITE_CANONICAL_ORIGIN, usePageSeo } from '../hooks/usePageSeo';
 import {
   buildVehicleEnquiryMessage,
   buildVehicleShareUrl,
@@ -125,14 +126,106 @@ export function VehicleDetailPage() {
     setCopiedLink(false);
   }, [safeSlug]);
 
-  useEffect(() => {
-    if (!vehicle) return undefined;
-    const prevTitle = document.title;
-    document.title = `${vehicle.name} — ${settings.companyName || 'Colombo Tours'}`;
-    return () => {
-      document.title = prevTitle;
-    };
+  const vehicleSeoDescription = useMemo(() => {
+    if (!vehicle) {
+      return 'Browse vehicles available for rent in Colombo and island-wide across Sri Lanka with Colombo Tours.';
+    }
+    const specBits = [
+      vehicle.specs?.seats ? `${vehicle.specs.seats} seats` : '',
+      vehicle.specs?.transmission || '',
+      vehicle.specs?.fuelType || '',
+      vehicle.specs?.chauffeur || '',
+    ].filter(Boolean);
+    const base = vehicle.summary || vehicle.description || '';
+    const suffix = specBits.length ? ` (${specBits.join(' · ')})` : '';
+    return `Rent ${vehicle.name} in Colombo & Sri Lanka with ${settings.companyName || 'Colombo Tours'}${suffix}. ${base}`.trim().slice(0, 160);
   }, [vehicle, settings.companyName]);
+
+  const vehicleOgImage = useMemo(() => {
+    const primary =
+      vehicle?.photos?.find((p) => p?.isPrimary) || vehicle?.photos?.[0];
+    const url = primary?.url || '';
+    if (!url) return `${SITE_CANONICAL_ORIGIN}/brand/colombo-tours-og.jpg`;
+    if (url.startsWith('/')) return `${SITE_CANONICAL_ORIGIN}${url}`;
+    return url;
+  }, [vehicle]);
+
+  const vehicleJsonLd = useMemo(() => {
+    if (!vehicle) return null;
+    const canonicalUrl = `${SITE_CANONICAL_ORIGIN}/vehicle/${encodeURIComponent(vehicle.slug)}`;
+    const photos = (vehicle.photos || [])
+      .map((p) =>
+        p?.url?.startsWith('/')
+          ? `${SITE_CANONICAL_ORIGIN}${p.url}`
+          : p?.url || ''
+      )
+      .filter(Boolean);
+
+    const carNode = {
+      '@type': 'Car',
+      name: vehicle.name,
+      url: canonicalUrl,
+      description: vehicle.description || vehicle.summary || vehicleSeoDescription,
+      ...(vehicle.model ? { model: vehicle.model } : {}),
+      ...(vehicle.year ? { vehicleModelDate: String(vehicle.year) } : {}),
+      ...(vehicle.specs?.seats
+        ? { vehicleSeatingCapacity: vehicle.specs.seats }
+        : {}),
+      ...(vehicle.specs?.transmission
+        ? { vehicleTransmission: vehicle.specs.transmission }
+        : {}),
+      ...(vehicle.specs?.fuelType ? { fuelType: vehicle.specs.fuelType } : {}),
+      ...(photos.length > 0 ? { image: photos } : {}),
+      provider: {
+        '@type': 'AutoRental',
+        '@id': `${SITE_CANONICAL_ORIGIN}/#business`,
+        name: settings.companyName || 'Colombo Tours',
+        url: `${SITE_CANONICAL_ORIGIN}/`,
+      },
+    };
+
+    const breadcrumbNode = {
+      '@type': 'BreadcrumbList',
+      itemListElement: [
+        {
+          '@type': 'ListItem',
+          position: 1,
+          name: 'Home',
+          item: `${SITE_CANONICAL_ORIGIN}/`,
+        },
+        {
+          '@type': 'ListItem',
+          position: 2,
+          name: 'Fleet',
+          item: `${SITE_CANONICAL_ORIGIN}/#fleet`,
+        },
+        {
+          '@type': 'ListItem',
+          position: 3,
+          name: vehicle.name,
+          item: canonicalUrl,
+        },
+      ],
+    };
+
+    return {
+      '@context': 'https://schema.org',
+      '@graph': [carNode, breadcrumbNode],
+    };
+  }, [vehicle, vehicleSeoDescription, settings.companyName]);
+
+  usePageSeo({
+    title: vehicle
+      ? `${vehicle.name} for Rent in Sri Lanka — ${settings.companyName || 'Colombo Tours'}`
+      : `Vehicle Details — ${settings.companyName || 'Colombo Tours'}`,
+    description: vehicleSeoDescription,
+    canonicalPath: vehicle
+      ? `/vehicle/${encodeURIComponent(vehicle.slug)}`
+      : '/vehicle',
+    ogImage: vehicleOgImage,
+    jsonLdId: 'ct-vehicle-jsonld',
+    jsonLd: vehicleJsonLd,
+  });
 
   const relatedVehicles = useMemo(() => {
     if (!vehicle || vehicles.length <= 1) return [];
