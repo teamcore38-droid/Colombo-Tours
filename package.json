@@ -9,7 +9,7 @@
     "server"
   ],
   "engines": {
-    "node": ">=20.0.0"
+    "node": ">=20.19.0"
   },
   "scripts": {
     "dev": "concurrently -n API,WEB -c yellow,cyan \"npm run dev --workspace=server\" \"npm run dev --workspace=client\"",

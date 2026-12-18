@@ -51,7 +51,7 @@ export async function consumeRateLimit(key, windowMs, limit) {
           },
         },
       ],
-      { upsert: true, new: true }
+      { upsert: true, returnDocument: 'after', updatePipeline: true }
     ).lean();
 
   let doc;

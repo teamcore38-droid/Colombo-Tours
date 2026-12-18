@@ -45,7 +45,6 @@ export const env = {
   cloudinaryFolder: (
     process.env.CLOUDINARY_FOLDER || 'colombo-tours/vehicles'
   ).trim(),
-  blobToken: (process.env.BLOB_READ_WRITE_TOKEN || '').trim(),
   corsOrigins: (process.env.CORS_ORIGINS ?? defaultCorsOrigins)
     .split(',')
     .map((origin) => origin.trim())

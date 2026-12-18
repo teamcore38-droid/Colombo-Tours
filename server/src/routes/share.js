@@ -1,5 +1,12 @@
 import { Router } from 'express';
+import rateLimit from 'express-rate-limit';
 import { connectDB } from '../config/db.js';
+import { env } from '../config/env.js';
+import {
+  consumeRateLimit,
+  getClientIp,
+  hashRateLimitIdentifier,
+} from '../middleware/rateLimit.js';
 import { Vehicle } from '../models/Vehicle.js';
 import { ensureBootstrapped } from '../utils/seed.js';
 
@@ -116,7 +123,15 @@ function buildVehicleSummary(vehicle) {
 export function createShareRouter({ skipDbMiddleware = false } = {}) {
   const router = Router();
 
-  router.get('/:slug', async (req, res, next) => {
+  const shareBurstLimiter = rateLimit({
+    windowMs: 60 * 1000,
+    limit: env.isTest ? 10000 : 60,
+    standardHeaders: 'draft-7',
+    legacyHeaders: false,
+    message: 'Too many requests. Please wait a moment and try again.',
+  });
+
+  router.get('/:slug', shareBurstLimiter, async (req, res, next) => {
     try {
       const safeSlug = sanitizeVehicleSlug(req.params.slug);
       // Never mix crawler OG HTML with human redirects across shared CDN caches
@@ -136,6 +151,16 @@ export function createShareRouter({ skipDbMiddleware = false } = {}) {
       if (!skipDbMiddleware) {
         await connectDB();
         await ensureBootstrapped();
+      }
+
+      // Distributed MongoDB rate limit on DB-backed crawler preview hits (stops spoofed-UA DB floods)
+      if (!env.isTest) {
+        const crawlerKey = `share-crawler:ip:${hashRateLimitIdentifier(getClientIp(req))}`;
+        const rateCheck = await consumeRateLimit(crawlerKey, 60 * 1000, 30);
+        if (!rateCheck.allowed) {
+          res.set('Retry-After', String(rateCheck.retryAfterSec));
+          return res.status(429).send('Too many preview requests.');
+        }
       }
 
       const vehicle = await Vehicle.findOne({

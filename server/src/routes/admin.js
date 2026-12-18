@@ -48,6 +48,28 @@ router.use((_req, res, next) => {
 // All admin routes strictly require authenticated staff
 router.use(requireAdmin);
 
+const adminApiLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  limit: env.isTest ? 10000 : 180,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  message: {
+    error: 'Too many admin requests right now. Please wait a moment and try again.',
+  },
+});
+
+const uploadLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: env.isTest ? 1000 : 30,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  message: {
+    error: 'Too many image uploads in a short period. Please wait a few minutes.',
+  },
+});
+
+router.use(adminApiLimiter);
+
 const telegramVerifyLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: env.isTest ? 1000 : 30,
@@ -129,10 +151,10 @@ function sanitizePhotos(rawPhotos) {
     if (!item) continue;
     const url = String(item.url || '').trim();
     if (!url) continue;
-    // Allow relative site/API paths (never protocol-relative //) or http(s) URLs only
+    // Allow relative site/API paths (never protocol-relative //) or HTTPS URLs only
     const isSafeUrl =
       (url.startsWith('/') && !url.startsWith('//')) ||
-      /^https?:\/\/[^\s]+$/i.test(url);
+      /^https:\/\/[^\s]+$/i.test(url);
     if (!isSafeUrl) continue;
 
     clean.push({
@@ -296,6 +318,7 @@ router.get('/overview', async (_req, res, next) => {
 // --- Photo Upload ---
 router.post(
   '/uploads',
+  uploadLimiter,
   imageUpload.array('photos', 6),
   async (req, res, next) => {
     try {

@@ -23,7 +23,6 @@ export function isCloudinaryConfigured() {
 
 export function getActiveStorageProvider() {
   if (isCloudinaryConfigured()) return 'cloudinary';
-  if (env.blobToken) return 'vercel-blob';
   return 'mongodb';
 }
 
@@ -143,8 +142,7 @@ function uploadBufferToCloudinary(buffer, cleanName) {
 /**
  * Serverless-safe photo upload priority:
  * 1. Cloudinary CDN (when CLOUDINARY_URL or CLOUDINARY_CLOUD_NAME/API_KEY/API_SECRET are set)
- * 2. Vercel Blob (when BLOB_READ_WRITE_TOKEN is set)
- * 3. MongoDB Media collection fallback (/api/media/:id with immutable cache headers)
+ * 2. MongoDB Media collection fallback (/api/media/:id with immutable cache headers)
  */
 export async function saveUploadedImage({ buffer, originalname, mimetype }) {
   const detectedMime = detectImageMimeFromBuffer(buffer);
@@ -162,21 +160,6 @@ export async function saveUploadedImage({ buffer, originalname, mimetype }) {
 
   if (isCloudinaryConfigured()) {
     return uploadBufferToCloudinary(buffer, cleanName);
-  }
-
-  if (env.blobToken) {
-    const { put } = await import('@vercel/blob');
-    const blob = await put(`vehicles/${Date.now()}-${cleanName}`, buffer, {
-      access: 'public',
-      contentType: resolvedMime,
-      token: env.blobToken,
-      addRandomSuffix: true,
-    });
-    return {
-      url: blob.url,
-      storageProvider: 'vercel-blob',
-      mediaId: '',
-    };
   }
 
   const mediaDoc = await Media.create({
@@ -207,13 +190,6 @@ export async function deleteStoredImage(photo) {
       });
     } else if (photo.storageProvider === 'mongodb' && photo.mediaId) {
       await Media.findByIdAndDelete(photo.mediaId);
-    } else if (
-      photo.storageProvider === 'vercel-blob' &&
-      photo.url &&
-      env.blobToken
-    ) {
-      const { del } = await import('@vercel/blob');
-      await del(photo.url, { token: env.blobToken });
     }
   } catch (error) {
     console.warn('[Storage] Non-fatal error cleaning up photo:', error.message);

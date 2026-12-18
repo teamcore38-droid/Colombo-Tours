@@ -55,8 +55,8 @@ function sanitizeBackupPhotos(rawPhotos) {
     if (!url || url.length > 500 || /[\x00-\x1f\s]/.test(url)) continue;
 
     const isSafeRelative = url.startsWith('/') && !url.startsWith('//');
-    const isSafeHttp = /^https?:\/\/[^\s]+$/i.test(url);
-    if (!isSafeRelative && !isSafeHttp) continue;
+    const isSafeHttps = /^https:\/\/[^\s]+$/i.test(url);
+    if (!isSafeRelative && !isSafeHttps) continue;
 
     clean.push({
       url,
@@ -531,7 +531,7 @@ export async function restoreBackupSnapshot(
       await SiteSettings.findOneAndUpdate(
         { key: 'global' },
         { $set: prepared.settings, $setOnInsert: { key: 'global' } },
-        { upsert: true, new: true, runValidators: true }
+        { upsert: true, returnDocument: 'after', runValidators: true }
       );
     }
 
@@ -585,7 +585,7 @@ export async function restoreBackupSnapshot(
       await SiteSettings.findOneAndUpdate(
         { key: 'global' },
         { $set: prepared.settings, $setOnInsert: { key: 'global' } },
-        { upsert: true, new: true, runValidators: true }
+        { upsert: true, returnDocument: 'after', runValidators: true }
       );
     }
 

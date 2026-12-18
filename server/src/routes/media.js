@@ -1,10 +1,20 @@
 import { Router } from 'express';
+import rateLimit from 'express-rate-limit';
 import mongoose from 'mongoose';
+import { env } from '../config/env.js';
 import { Media } from '../models/Media.js';
 
 const router = Router();
 
-router.get('/:id', async (req, res, next) => {
+const mediaLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  limit: env.isTest ? 10000 : 120,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  message: { error: 'Too many image requests. Please wait a moment.' },
+});
+
+router.get('/:id', mediaLimiter, async (req, res, next) => {
   try {
     const { id } = req.params;
     if (!mongoose.isValidObjectId(id)) {

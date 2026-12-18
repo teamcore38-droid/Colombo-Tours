@@ -111,6 +111,14 @@ export function createSameOriginGuard(allowedOrigins) {
           .status(403)
           .json({ error: 'Cross-origin request blocked.' });
       }
+      return next();
+    }
+
+    // In production, require browser Origin, Referer, or Fetch Metadata same-origin proof
+    if (env.isProduction && fetchSite !== 'same-origin') {
+      return res
+        .status(403)
+        .json({ error: 'Missing origin header on state-changing request.' });
     }
 
     return next();

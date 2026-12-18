@@ -160,8 +160,11 @@ export function AdminVehicleModal({
   const handleAddExternalUrl = () => {
     const trimmed = externalUrl.trim();
     if (!trimmed) return;
-    if (!trimmed.startsWith('/') && !/^https?:\/\//i.test(trimmed)) {
-      setError('Image URL must start with https://, http://, or /');
+    if (
+      !(trimmed.startsWith('/') && !trimmed.startsWith('//')) &&
+      !/^https:\/\/[^\s]+$/i.test(trimmed)
+    ) {
+      setError('Image URL must start with https:// or /');
       return;
     }
     setError('');

@@ -1,0 +1,19 @@
+# Local secrets & environment files
+.env
+.env.*
+!.env.example
+server/.env
+client/.env
+
+# Local raw source assets & docs not needed in deployment
+COLOMBO TOURS VEHICLES FOR RENT.pdf
+Colombo-Tours-Studio-WebP/
+README.md
+
+# Tests, coverage, logs, and OS files
+server/tests/
+client/src/tests/
+coverage/
+*.log
+.DS_Store
+Thumbs.db
